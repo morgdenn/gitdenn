@@ -270,6 +270,13 @@ function bindEvents() {
 
   initOriginTip();
 
+  // Close the commit details panel (deselects the commit; the graph takes the full width)
+  $('detail-close').addEventListener('click', () => {
+    resetDetailPanel();
+    applySelectionClasses();
+    paintGraph(state.graphData);
+  });
+
   $('squash-cancel').addEventListener('click', hideSquashModal);
   $('squash-cancel-2').addEventListener('click', hideSquashModal);
   $('squash-confirm').addEventListener('click', doSquash);

@@ -901,6 +901,7 @@ body.col-resizing .col-resizer::after { opacity: 1; }
 #detail-resizer:hover { background: var(--accent); }
 
 #detail-panel {
+  position: relative;
   width: var(--detail-w);
   min-width: 220px;
   background: var(--bg-panel);
@@ -925,6 +926,7 @@ body.col-resizing .col-resizer::after { opacity: 1; }
 #detail-content::-webkit-scrollbar-thumb { background: var(--border-lt); border-radius: 2px; }
 
 #detail-header {
+  padding-right: 22px; /* room for the close button */
   display: flex;
   gap: 12px;
   margin-bottom: 12px;
@@ -1495,3 +1497,13 @@ body.no-detail #detail-panel, body.no-detail #detail-resizer { display: none; }
 /* Repo icon next to the repo name in the toolbar (same icon as the Repos list) */
 #repo-name-display { display: flex; align-items: center; gap: 8px; }
 #repo-name-display .org-icon { width: 18px; height: 18px; flex-shrink: 0; border-radius: 4px; object-fit: cover; }
+
+/* Close button in the top-right corner of the commit details panel */
+#detail-close {
+  position: absolute; top: 6px; right: 8px; z-index: 5;
+  width: 22px; height: 22px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 4px;
+  color: var(--text-muted); font-size: 12px; line-height: 1; cursor: pointer;
+}
+#detail-close:hover { background: var(--bg-hover); color: var(--text-pri); }
