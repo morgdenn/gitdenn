@@ -1627,8 +1627,8 @@ function showBranchCtxMenu(x, y, branch, { isCurrent, isRemote }) {
   const del = $('ctx-delete-branch');
   del.style.display = isRemote ? 'none' : 'block';
   if (!isRemote) {
-    del.disabled = isCurrent;
-    del.title = isCurrent ? 'Cannot delete the currently checked-out branch' : '';
+    del.disabled = false;
+    del.title = isCurrent ? 'Switches to the default branch first, then deletes this one' : '';
     del.onclick = () => { const b = _ctxBranch; hideBranchCtxMenu(); doDeleteBranch(b); };
   }
 
@@ -1675,15 +1675,58 @@ async function doRenameBranch(branch) {
   await loadRepo(state.repoPath);
 }
 
+// Where to go when the checked-out branch is deleted: the default branch (a local
+// copy if there is one, else a new local branch tracking the remote one).
+function branchToLeaveFor(deleting) {
+  const all = state.branches || [];
+  const locals = all.filter(b => !b.startsWith('remotes/'));
+  const candidates = [state.defaultBranch, 'main', 'master'].filter(Boolean);
+  for (const n of candidates) {
+    if (n !== deleting && locals.includes(n)) return { name: n, remote: null };
+  }
+  for (const n of candidates) {
+    const r = all.find(b => b.startsWith('remotes/') && b.split('/').slice(2).join('/') === n);
+    if (n !== deleting && r) return { name: n, remote: r };
+  }
+  return null;
+}
+
 async function doDeleteBranch(branch) {
   if (!branch || !state.repoPath) return;
-  if (!confirm(`Delete branch "${branch}"?\n\nThis cannot be undone.`)) return;
+  const isCurrent = branch === state.currentBranch;
+  let target = null;
+  if (isCurrent) {
+    target = branchToLeaveFor(branch);
+    if (!target) {
+      alert(`"${branch}" is checked out and there is no default branch to switch to. Check out another branch first.`);
+      return;
+    }
+  }
+  const msg = isCurrent
+    ? `Delete branch "${branch}"?\n\nIt is checked out, so GitDenn will switch to "${target.name}" first. Any uncommitted changes come with you.\n\nThis cannot be undone.`
+    : `Delete branch "${branch}"?\n\nThis cannot be undone.`;
+  if (!confirm(msg)) return;
+
+  if (isCurrent) {
+    const overlay = showLoading(`Switching to ${target.name}…`);
+    const sw = target.remote
+      ? await window.gitApp.checkoutRemote(state.repoPath, target.remote)
+      : await window.gitApp.checkout(state.repoPath, target.name);
+    overlay.remove();
+    if (!sw.success) {
+      alert(`Could not switch to ${target.name}, so "${branch}" was not deleted: ${sw.error}`);
+      return;
+    }
+  }
+
   const result = await window.gitApp.deleteBranch(state.repoPath, branch);
   if (!result.success) {
     alert(`Delete failed: ${result.error}`);
+    if (isCurrent) { resetDetailPanel(); await loadRepo(state.repoPath); }
     return;
   }
-  showToast(`Deleted branch ${branch}`);
+  if (isCurrent) resetDetailPanel();
+  showToast(isCurrent ? `Deleted ${branch}; now on ${target.name}` : `Deleted branch ${branch}`);
   await loadRepo(state.repoPath);
 }
 
