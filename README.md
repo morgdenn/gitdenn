@@ -47,10 +47,11 @@
 - **Open With** dropdown in the toolbar replaces the GitHub / VS Code buttons: GitHub, VS Code, Explorer (Finder on macOS) or Terminal (Windows Terminal if installed, Terminal.app on macOS) (Ctrl+Shift+E opens VS Code)
 - **The commit details panel hides** while no commit is selected, giving the graph the full width; a small ✕ in its top-right corner closes it
 - **Double-click a branch label in the graph to check it out** (a remote label switches to the matching local branch, or creates a tracking branch)
-- **Cherry-pick** from the commit right-click menu: applies the selected commit(s), oldest first, onto the current branch; on conflict it cancels cleanly and changes nothing
+- **Cherry-pick** from the commit right-click menu: applies the selected commit(s), oldest first, onto the current branch; on conflict it stops so you can resolve it (see Conflicts)
 - **Word wrap** toggle in the side-by-side diff header (remembered); wrapped rows stay aligned across both panes
 - **Copy filename / relative path** from the right-click menu on any file in a commit or in the uncommitted changes; in the uncommitted changes the same menu can stash just that file or folder into its own stash
-- **Merge** from a branch's right-click menu: merges it into the current branch; on conflict it cancels cleanly and changes nothing
+- **Merge** from a branch's right-click menu: merges it into the current branch; on conflict it stops so you can resolve it (see Conflicts)
+- **Conflicts** (merge, rebase, pull, cherry-pick): GitDenn notices an unfinished operation and shows a banner under the toolbar ("Rebasing x onto y · step 2 of 7 · 3 files need resolving") with **Continue**, **Skip commit** and **Abort** (and, for rebases, **Abort and merge instead**). Conflicted files are listed at the top of Uncommitted changes with one-click **Keep <branch>** / **Keep <branch>** buttons (named by branch, so the swapped meaning of "ours/theirs" during a rebase can't bite you; deleted-on-one-side files offer **Delete**), **Open in VS Code** (its merge editor) and **Mark resolved** (warns if conflict markers are left). Committing is paused until the operation is finished
 - **List / tree view** toggle for the file lists in the right-hand panel (a commit's files and the uncommitted changes); the choice is remembered, and collapsed folders stay collapsed
 - Right-click a local branch to **Pull branch** (fast-forwards it even if it isn't checked out), copy its name, rename, or delete (deleting the checked-out branch switches to the default branch first)
 - Double-click a remote branch to check it out locally; double-click a local branch to switch

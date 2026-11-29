@@ -303,7 +303,8 @@ ipcMain.handle('git:status', async (event, { repoPath }) => {
       const untracked = f.index === '?' && f.working_dir === '?';
       const staged = !untracked && f.index !== ' ' && f.index !== '';
       const unstaged = untracked || (f.working_dir !== ' ' && f.working_dir !== '');
-      return { path: f.path, index: f.index, working_dir: f.working_dir, staged, unstaged, untracked };
+      const conflicted = st.conflicted.includes(f.path);
+      return { path: f.path, index: f.index, working_dir: f.working_dir, staged, unstaged, untracked, conflicted };
     });
     return {
       success: true,
@@ -628,7 +629,7 @@ ipcMain.handle('git:pull', async (event, { repoPath }) => {
     await simpleGit(repoPath).pull(['--autostash']);
     return { success: true };
   } catch (err) {
-    return { success: false, error: friendlyPullError(err) };
+    return { success: false, error: friendlyPullError(err), conflict: await opActive(repoPath) };
   }
 });
 
@@ -668,7 +669,190 @@ ipcMain.handle('git:pullRebase',async (event, { repoPath }) => {
     await simpleGit(repoPath).pull(['--rebase', '--autostash']);
     return { success: true };
   } catch (err) {
-    return { success: false, error: friendlyPullError(err) };
+    return { success: false, error: friendlyPullError(err), conflict: await opActive(repoPath) };
+  }
+});
+
+// ─── Merge / rebase / cherry-pick conflicts ───────────────────────────────────
+// Run git, returning the exit code and both output streams instead of throwing.
+// GIT_EDITOR=true so "continue" never opens an editor.
+function gitRun(repoPath, args, extraEnv) {
+  const env = { ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0', ...(extraEnv || {}) };
+  return new Promise(resolve => {
+    require('child_process').execFile('git', args, { cwd: repoPath, env, windowsHide: true, maxBuffer: 32 * 1024 * 1024 },
+      (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }));
+  });
+}
+
+const _gitDirCache = new Map();
+async function absGitDir(repoPath) {
+  if (_gitDirCache.has(repoPath)) return _gitDirCache.get(repoPath);
+  const r = await gitRun(repoPath, ['rev-parse', '--absolute-git-dir']);
+  const dir = r.code === 0 ? r.stdout.trim() : '';
+  if (dir) _gitDirCache.set(repoPath, dir);
+  return dir;
+}
+function readSmall(p) { try { return fs.readFileSync(p, 'utf8').trim(); } catch (e) { return ''; } }
+
+// Which operation (if any) is stopped half-way, and enough detail to describe it.
+// `ourLabel` / `theirLabel` are what git calls "ours" and "theirs" for that
+// operation, translated to branch names (they are the other way round to what
+// people expect during a rebase: "ours" is the branch being rebased onto).
+async function readOpState(repoPath) {
+  const gd = await absGitDir(repoPath);
+  if (!gd) return { op: null };
+  const has = n => fs.existsSync(path.join(gd, n));
+  let op = null;
+  if (has('rebase-merge') || has('rebase-apply')) op = 'rebase';
+  else if (has('MERGE_HEAD')) op = 'merge';
+  else if (has('CHERRY_PICK_HEAD')) op = 'cherry-pick';
+  else if (has('REVERT_HEAD')) op = 'revert';
+  if (!op) return { op: null };
+
+  const nameFor = async sha => {
+    if (!sha) return '';
+    const r = await gitRun(repoPath, ['for-each-ref', '--points-at', sha, '--format=%(refname:short)']);
+    const refs = r.stdout.split(/\r?\n/).map(x => x.trim()).filter(x => x && x !== 'origin' && !x.endsWith('/HEAD'));
+    return refs[0] || sha.slice(0, 7);
+  };
+  const currentBranch = async () => (await gitRun(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'])).stdout.trim();
+
+  const info = { op, step: 0, total: 0, ourLabel: '', theirLabel: '', branch: '', onto: '', canSkip: false, ontoIsRef: false };
+  if (op === 'rebase') {
+    const dir = has('rebase-merge') ? 'rebase-merge' : 'rebase-apply';
+    const read = n => readSmall(path.join(gd, dir, n));
+    info.branch = read('head-name').replace(/^refs\/heads\//, '');
+    const ontoSha = read('onto');
+    info.onto = await nameFor(ontoSha);
+    info.ontoIsRef = !!info.onto && info.onto !== ontoSha.slice(0, 7);
+    info.step = parseInt(dir === 'rebase-merge' ? read('msgnum') : read('next'), 10) || 0;
+    info.total = parseInt(dir === 'rebase-merge' ? read('end') : read('last'), 10) || 0;
+    info.ourLabel = info.onto;
+    info.theirLabel = info.branch;
+    info.canSkip = true;
+  } else if (op === 'merge') {
+    info.ourLabel = await currentBranch();
+    info.theirLabel = await nameFor(readSmall(path.join(gd, 'MERGE_HEAD')));
+  } else if (op === 'cherry-pick') {
+    info.ourLabel = await currentBranch();
+    info.theirLabel = 'commit ' + readSmall(path.join(gd, 'CHERRY_PICK_HEAD')).slice(0, 7);
+    info.canSkip = true;
+  } else {
+    info.ourLabel = await currentBranch();
+    info.theirLabel = 'the revert';
+  }
+  const c = await gitRun(repoPath, ['diff', '--name-only', '--diff-filter=U']);
+  info.conflicts = c.stdout.split(/\r?\n/).filter(Boolean).length;
+  return info;
+}
+async function opActive(repoPath) {
+  try { return !!(await readOpState(repoPath)).op; } catch (e) { return false; }
+}
+
+ipcMain.handle('git:opState', async (event, { repoPath }) => {
+  try {
+    // Cheap check first (a few file lookups) so the 2-second poll costs nothing when idle.
+    return { success: true, ...(await readOpState(repoPath)) };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// Which sides of a conflict still have the file. XY is git's two-letter code.
+function sideHasFile(xy, side) {
+  switch (xy) {
+    case 'UU': case 'AA': return true;
+    case 'AU': return side === 'ours';   // added by us
+    case 'UA': return side === 'theirs'; // added by them
+    case 'DU': return side === 'theirs'; // deleted by us
+    case 'UD': return side === 'ours';   // deleted by them
+    default: return false;               // DD
+  }
+}
+function safeRepoFile(repoPath, file) {
+  if (typeof file !== 'string' || !file || file.startsWith('-')) return null;
+  const abs = path.resolve(repoPath, file);
+  const root = path.resolve(repoPath) + path.sep;
+  return abs.startsWith(root) ? abs : null;
+}
+
+// action 'take': keep one side of a conflicted file (side 'ours' | 'theirs');
+// if that side deleted the file, the file is deleted. action 'mark': the file was
+// edited by hand, stage it as resolved (refuses leftover conflict markers unless force).
+ipcMain.handle('git:resolveFile', async (event, { repoPath, file, action, side, force }) => {
+  try {
+    const abs = safeRepoFile(repoPath, file);
+    if (!abs) return { success: false, error: 'Invalid file.' };
+    const st = await gitRun(repoPath, ['status', '--porcelain=v1', '-z', '--', file]);
+    const entry = st.stdout.split('\0').find(e => e.length > 3 && e.slice(3) === file);
+    const xy = entry ? entry.slice(0, 2) : '';
+    if (!['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD'].includes(xy)) return { success: false, error: 'That file is not in conflict (it may already be resolved).' };
+
+    if (action === 'take') {
+      if (side !== 'ours' && side !== 'theirs') return { success: false, error: 'Invalid side.' };
+      if (sideHasFile(xy, side)) {
+        const co = await gitRun(repoPath, ['checkout', `--${side}`, '--', file]);
+        if (co.code !== 0) return { success: false, error: co.stderr.trim() || 'Could not check out that version.' };
+        const ad = await gitRun(repoPath, ['add', '--', file]);
+        if (ad.code !== 0) return { success: false, error: ad.stderr.trim() };
+      } else {
+        const rm = await gitRun(repoPath, ['rm', '-f', '--', file]);
+        if (rm.code !== 0) return { success: false, error: rm.stderr.trim() };
+      }
+      return { success: true };
+    }
+    if (action === 'mark') {
+      if (!force && fs.existsSync(abs)) {
+        let text = '';
+        try { if (fs.statSync(abs).size < 4 * 1024 * 1024) text = fs.readFileSync(abs, 'utf8'); } catch (e) { /* unreadable: skip the check */ }
+        if (/^<{7}( |$)/m.test(text) && /^>{7}( |$)/m.test(text)) return { success: false, hasMarkers: true, error: 'The file still contains conflict markers.' };
+      }
+      const ad = await gitRun(repoPath, ['add', '--', file]);
+      return ad.code === 0 ? { success: true } : { success: false, error: ad.stderr.trim() };
+    }
+    return { success: false, error: 'Unknown action.' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// Continue / skip / abort whatever operation is in progress.
+ipcMain.handle('git:opAction', async (event, { repoPath, action }) => {
+  try {
+    if (!['continue', 'skip', 'abort'].includes(action)) return { success: false, error: 'Invalid action.' };
+    const state = await readOpState(repoPath);
+    if (!state.op) return { success: true, done: true };
+    if (action === 'skip' && !state.canSkip) return { success: false, error: 'This operation cannot be skipped.' };
+    const cmd = { rebase: 'rebase', merge: 'merge', 'cherry-pick': 'cherry-pick', revert: 'revert' }[state.op];
+    const r = await gitRun(repoPath, [cmd, `--${action}`]);
+    const after = await readOpState(repoPath);
+    if (r.code === 0) return { success: true, done: !after.op, moreConflicts: !!after.op && after.conflicts > 0 };
+    const text = (r.stderr + '\n' + r.stdout);
+    if (/unmerged files|unresolved conflict|Resolve all conflicts|you must edit all merge conflicts|not possible because you have unmerged/i.test(text)) {
+      return { success: false, error: 'Resolve every conflicted file first (keep a side, or fix it and mark it resolved).' };
+    }
+    if (after.op && after.conflicts > 0 && /CONFLICT \(|Merge conflict in|could not apply/.test(text)) {
+      return { success: true, done: false, moreConflicts: true }; // the next commit stopped on conflicts
+    }
+    if (/No changes|nothing to commit|empty/i.test(text) && action === 'continue') {
+      return { success: false, error: 'Nothing is left to commit from this step (your changes match what is already there). Use "Skip commit" instead.' };
+    }
+    return { success: false, error: (r.stderr || r.stdout).trim() || 'Git reported an error.' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// Open one file in VS Code via its URL protocol (no shell, so odd file names are safe).
+ipcMain.handle('shell:openFileInVscode', async (event, { repoPath, file }) => {
+  try {
+    const abs = safeRepoFile(repoPath, file);
+    if (!abs) return { success: false, error: 'Invalid file.' };
+    const url = 'vscode://file/' + abs.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:');
+    await shell.openExternal(url);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
   }
 });
 
@@ -730,9 +914,8 @@ ipcMain.handle('git:merge', async (event, { repoPath, branch }) => {
     return { success: true, upToDate: /Already up to date/i.test(out) };
   } catch (err) {
     const msg = String(err.message || err);
-    if (/CONFLICT|Automatic merge failed|merge conflict/i.test(msg)) {
-      try { await git.raw(['merge', '--abort']); } catch (e) { /* nothing to abort */ }
-      return { success: false, error: 'The merge has conflicts, so it was cancelled and nothing was changed.' };
+    if (/CONFLICT|Automatic merge failed|merge conflict/i.test(msg) && await opActive(repoPath)) {
+      return { success: false, conflict: true, error: 'The merge stopped on conflicts.' }; // left in progress to resolve
     }
     return { success: false, error: friendlyPullError(err) };
   }
@@ -745,7 +928,7 @@ ipcMain.handle('git:rebaseOnto', async (event, { repoPath, branch }) => {
     await git.rebase(['--autostash', `origin/${branch}`]);
     return { success: true };
   } catch (err) {
-    return { success: false, error: friendlyPullError(err) };
+    return { success: false, error: friendlyPullError(err), conflict: await opActive(repoPath) };
   }
 });
 
@@ -806,6 +989,9 @@ ipcMain.handle('git:cherryPick', async (event, { repoPath, shas }) => {
     return { success: true };
   } catch (err) {
     let msg = String(err && err.message || err);
+    if (/conflict/i.test(msg) && await opActive(repoPath)) {
+      return { success: false, conflict: true, error: 'The cherry-pick stopped on conflicts.' }; // left in progress to resolve
+    }
     try { await git.raw(['cherry-pick', '--abort']); } catch (e) { /* nothing in progress */ }
     if (/conflict/i.test(msg)) {
       msg = 'The changes conflict with the current branch, so the cherry-pick was cancelled and nothing was changed.';

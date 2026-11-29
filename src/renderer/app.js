@@ -205,7 +205,7 @@ function bindEvents() {
   // show while GitDenn sits side-by-side with an editor).
   window.addEventListener('focus', () => { refreshWorkingState(); refreshRefs(false); });
   setInterval(() => {
-    if (state.repoPath) refreshWorkingState();
+    if (state.repoPath) { refreshWorkingState(); refreshOpState(); }
   }, 2000);
 
   // Keep branch ↑/↓ counts current: a cheap local ref check every 5s (catches
@@ -269,6 +269,8 @@ function bindEvents() {
   });
 
   initOriginTip();
+
+  on('op-banner', 'click', '[data-op]', el => { if (el.dataset.op === 'abort-merge') doAbortAndMerge(); else doOpAction(el.dataset.op); });
 
   // Close the commit details panel (deselects the commit; the graph takes the full width)
   $('detail-close').addEventListener('click', () => {
@@ -1095,6 +1097,7 @@ async function loadRepo(repoPath, { silent = false } = {}) {
   renderBranches();
   if (repoChanged) fitLocalBranches();
   refreshBranchStatus();
+  refreshOpState();
   if (repoChanged) fetchOnOpen(repoPath);
   refreshStashes();
   addRecentRepo(repoPath);
@@ -1657,7 +1660,11 @@ async function doMergeBranch(branch) {
   const overlay = showLoading(`Merging ${branch}…`);
   const res = await window.gitApp.merge(state.repoPath, branch);
   overlay.remove();
-  if (!res.success) { alert(`Merge failed: ${res.error}`); return; }
+  if (!res.success) {
+    if (res.conflict) return conflictStopped('Merge');
+    alert(`Merge failed: ${res.error}`);
+    return;
+  }
   showToast(res.upToDate ? `${into} is already up to date with ${branch}` : `Merged ${branch} into ${into}`);
   await loadRepo(state.repoPath);
 }
@@ -2211,7 +2218,11 @@ async function doCherryPick(shas) {
   const overlay = showLoading(`Cherry-picking onto ${state.currentBranch || 'HEAD'}…`);
   const res = await window.gitApp.cherryPick(state.repoPath, shas);
   overlay.remove();
-  if (!res.success) { alert(`Cherry-pick failed: ${res.error}`); return; }
+  if (!res.success) {
+    if (res.conflict) return conflictStopped('Cherry-pick');
+    alert(`Cherry-pick failed: ${res.error}`);
+    return;
+  }
   state.multiSel = [];
   resetDetailPanel();
   await loadRepo(state.repoPath);
@@ -2299,6 +2310,131 @@ async function doSquash() {
   state.selectedSha = null;
   showToast(`Squashed ${_squashShas.length} commits`);
   await loadRepo(state.repoPath);
+}
+
+// ─── Conflicts: operation in progress (rebase / merge / cherry-pick) ──────────
+// Whatever git has stopped half-way is shown as a banner under the toolbar, with
+// Continue / Skip / Abort. The conflicted files themselves are listed (with
+// one-click resolutions) at the top of the Uncommitted changes panel.
+let _opSig = '';
+async function refreshOpState() {
+  if (!state.repoPath) return;
+  const repo = state.repoPath;
+  const r = await window.gitApp.opState(repo);
+  if (repo !== state.repoPath) return;
+  const op = r.success && r.op ? r : null;
+  const sig = JSON.stringify(op);
+  state.op = op;
+  if (sig === _opSig) return;
+  _opSig = sig;
+  renderOpBanner();
+  if (state.selectedSha === '__WIP__') renderWipDetail();
+}
+
+const OP_NAMES = { rebase: 'rebase', merge: 'merge', 'cherry-pick': 'cherry-pick', revert: 'revert' };
+function renderOpBanner() {
+  const el = $('op-banner');
+  const op = state.op;
+  if (!el) return;
+  if (!op) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const title = op.op === 'rebase' ? html`Rebasing <b>${op.branch}</b> onto <b>${op.onto}</b>`
+    : op.op === 'merge' ? html`Merging <b>${op.theirLabel}</b> into <b>${op.ourLabel}</b>`
+    : op.op === 'cherry-pick' ? html`Cherry-picking <b>${op.theirLabel}</b> onto <b>${op.ourLabel}</b>`
+    : html`Reverting a commit on <b>${op.ourLabel}</b>`;
+  const step = op.total ? ` · step ${op.step} of ${op.total}` : '';
+  const left = op.conflicts > 0 ? `${op.conflicts} file${op.conflicts === 1 ? '' : 's'} need${op.conflicts === 1 ? 's' : ''} resolving` : 'all conflicts resolved';
+  const goLabel = op.op === 'merge' ? 'Complete merge' : 'Continue';
+  render('op-banner', html`
+    <div class="op-inner">
+      <span class="op-ico">⚠</span>
+      <span class="op-text">${title}${step} · ${left}</span>
+      <span class="op-actions">
+        <button class="op-btn primary" data-op="continue"${op.conflicts > 0 ? raw(' disabled title="Resolve every conflicted file first"') : ''}>${goLabel}</button>
+        ${op.canSkip ? html`<button class="op-btn" data-op="skip" title="Leave this commit's changes out">Skip commit</button>` : ''}
+        <button class="op-btn danger" data-op="abort" title="Stop and put everything back how it was">Abort</button>
+        ${op.op === 'rebase' && op.ontoIsRef ? html`<button class="op-link" data-op="abort-merge" title="Cancel the rebase, then merge ${op.onto} into ${op.branch} (conflicts are resolved once, not per commit)">Abort and merge instead</button>` : ''}
+      </span>
+    </div>`);
+}
+
+function selectWipRow() {
+  if (state.commits && state.commits[0] && state.commits[0].isWip) selectCommit('__WIP__', 0);
+}
+
+// An operation stopped on conflicts: show the repo as it is now and point at the files.
+async function conflictStopped(what) {
+  await loadRepo(state.repoPath);
+  await refreshOpState();
+  showToast(`${what} stopped on conflicts. Resolve them in Uncommitted changes.`);
+  selectWipRow();
+}
+
+async function doOpAction(action) {
+  const op = state.op;
+  if (!state.repoPath || !op) return;
+  const name = OP_NAMES[op.op] || 'operation';
+  if (action === 'abort' && !confirm(`Abort the ${name}?\n\nEverything goes back to how it was before it started.`)) return;
+  if (action === 'skip' && !confirm("Skip this commit?\n\nIts changes are left out of the result.")) return;
+  const overlay = showLoading(action === 'abort' ? `Aborting the ${name}…` : action === 'skip' ? 'Skipping…' : 'Continuing…');
+  const res = await window.gitApp.opAction(state.repoPath, action);
+  overlay.remove();
+  if (!res.success) { alert(res.error); await refreshOpState(); return; }
+  resetDetailPanel();
+  await loadRepo(state.repoPath);
+  await refreshOpState();
+  if (!res.done && res.moreConflicts) { showToast('The next commit has conflicts too.'); selectWipRow(); return; }
+  const cap = name[0].toUpperCase() + name.slice(1);
+  showToast(action === 'abort' ? `${cap} aborted` : `${cap} complete`);
+}
+
+async function doAbortAndMerge() {
+  const op = state.op;
+  if (!state.repoPath || !op || op.op !== 'rebase' || !op.ontoIsRef) return;
+  if (!confirm(`Abort the rebase and merge "${op.onto}" into "${op.branch}" instead?\n\nA merge resolves each conflict once, where a rebase can ask again for every commit.`)) return;
+  const overlay = showLoading('Aborting the rebase…');
+  const ab = await window.gitApp.opAction(state.repoPath, 'abort');
+  if (!ab.success) { overlay.remove(); alert(ab.error); return; }
+  overlay.remove();
+  const o2 = showLoading(`Merging ${op.onto}…`);
+  const res = await window.gitApp.merge(state.repoPath, op.onto);
+  o2.remove();
+  if (!res.success) {
+    if (res.conflict) return conflictStopped('Merge');
+    alert(`Merge failed: ${res.error}`);
+    await loadRepo(state.repoPath);
+    await refreshOpState();
+    return;
+  }
+  resetDetailPanel();
+  await loadRepo(state.repoPath);
+  await refreshOpState();
+  showToast(`Merged ${op.onto} into ${op.branch}`);
+}
+
+// One conflicted file: keep one side, open it in VS Code, or mark it resolved.
+async function resolveConflictAction(act, file) {
+  if (!state.repoPath || !file) return;
+  const repo = state.repoPath;
+  if (act === 'res-vscode') {
+    const r = await window.gitApp.openFileInVscode(repo, file);
+    if (!r.success) showToast(`Couldn't open VS Code: ${r.error}`);
+    else showToast('Opened in VS Code. Fix the file, save it, then click Mark resolved.');
+    return;
+  }
+  let res;
+  if (act === 'res-mark') {
+    res = await window.gitApp.resolveFile(repo, file, { action: 'mark' });
+    if (!res.success && res.hasMarkers) {
+      if (!confirm(`"${file}" still contains conflict markers (<<<<<<<  =======  >>>>>>>).\n\nMark it resolved anyway?`)) return;
+      res = await window.gitApp.resolveFile(repo, file, { action: 'mark', force: true });
+    }
+  } else {
+    res = await window.gitApp.resolveFile(repo, file, { action: 'take', side: act === 'res-ours' ? 'ours' : 'theirs' });
+  }
+  if (!res.success) alert(`Could not resolve ${file}: ${res.error}`);
+  await refreshStatus();
+  await refreshOpState();
 }
 
 // ─── Select Commit ────────────────────────────────────────────────────────────
@@ -2697,9 +2833,28 @@ async function renderWipDetail() {
 
   const res = await window.gitApp.status(state.repoPath);
   const files = res.success ? res.files : [];
-  const staged = files.filter(f => f.staged);
-  const unstaged = files.filter(f => f.unstaged);
-  $('detail-author').textContent = `${staged.length} staged · ${unstaged.length} unstaged`;
+  const conflicted = files.filter(f => f.conflicted);
+  const staged = files.filter(f => f.staged && !f.conflicted);
+  const unstaged = files.filter(f => f.unstaged && !f.conflicted);
+  $('detail-author').textContent = conflicted.length ? `${conflicted.length} in conflict · ${staged.length} staged · ${unstaged.length} unstaged` : `${staged.length} staged · ${unstaged.length} unstaged`;
+  const locked = conflicted.length > 0 || !!state.op; // no committing while a merge/rebase is unfinished
+  const ourL = (state.op && state.op.ourLabel) || 'current branch';
+  const theirL = (state.op && state.op.theirLabel) || 'incoming changes';
+  const kindText = f => ({ UU: 'both modified', AA: 'both added', DD: 'both deleted', AU: `added on ${ourL}`, UA: `added on ${theirL}`, DU: `deleted on ${ourL}`, UD: `deleted on ${theirL}` }[f.index + f.working_dir] || 'conflict');
+  // Does this side still have the file? (If not, keeping that side deletes it.)
+  const sideHas = (xy, side) => ({ UU: 1, AA: 1, AU: side === 'ours', UA: side === 'theirs', DU: side === 'theirs', UD: side === 'ours' }[xy]) ? true : false;
+  const keepBtn = (f, side, label, act) => html`<button class="wd-bulk" data-act="${act}" data-path="${f.path}" title="${sideHas(f.index + f.working_dir, side) ? 'Use the version from ' : 'Delete the file, as '}${label}">${sideHas(f.index + f.working_dir, side) ? 'Keep ' : 'Delete · '}${label}</button>`;
+  const conflictRow = f => html`
+    <div class="wd-conflict" data-path="${f.path}">
+      <div class="wc-top"><span class="wd-status wd-del" title="In conflict">!</span><span class="wd-path" title="${f.path}">${f.path}</span></div>
+      <div class="wc-kind">${kindText(f)}</div>
+      <div class="wc-actions">
+        ${keepBtn(f, 'ours', ourL, 'res-ours')}
+        ${keepBtn(f, 'theirs', theirL, 'res-theirs')}
+        <button class="wd-bulk" data-act="res-vscode" data-path="${f.path}" title="Open this file in VS Code to combine both versions">Open in VS Code</button>
+        <button class="wd-bulk" data-act="res-mark" data-path="${f.path}" title="I fixed the file myself: stage it as resolved">Mark resolved</button>
+      </div>
+    </div>`;
 
   // Keep the file whose diff is open highlighted across re-renders of the list.
   const isViewed = (f, kind) => {
@@ -2726,7 +2881,13 @@ async function renderWipDetail() {
     : list.map(f => fileRow(f, kind));
 
   render('detail-diff', html`
-    <div class="wd">
+    <div class="wd${locked ? ' wd-locked' : ''}">
+      ${conflicted.length ? html`
+      <div class="wd-section wd-conflicts">
+        <div class="wd-head"><span>Conflicts (${conflicted.length})</span></div>
+        <p class="wd-conflict-hint">Keep one side, or open the file in VS Code to combine them by hand and then click Mark resolved.</p>
+        ${conflicted.map(conflictRow)}
+      </div>` : ''}
       <div class="wd-section">
         <div class="wd-head">
           <span>Changes (${unstaged.length})</span>
@@ -2748,6 +2909,7 @@ async function renderWipDetail() {
         </div>
         ${staged.length ? fileRows(staged, 'staged') : html`<div class="wd-empty">Nothing staged</div>`}
       </div>
+      ${locked ? html`<div class="wd-note">${state.op ? (conflicted.length ? 'Resolve the conflicted files above, then use Continue in the bar at the top.' : 'All conflicts are resolved. Use Continue in the bar at the top to finish.') : 'Resolve the conflicted files above, then stage and commit as usual.'}</div>` : ''}
       <div class="wd-commit">
         <div class="wd-commit-head">
           <span>Commit message</span>
@@ -2782,6 +2944,7 @@ async function refreshStatus() {
 async function handleWipAction(act, path) {
   if (!state.repoPath) return;
   if (act === 'stash') return showStashModal();
+  if (act === 'res-ours' || act === 'res-theirs' || act === 'res-mark' || act === 'res-vscode') return resolveConflictAction(act, path);
   if (act === 'toggle-file-view') return switchFileView(path); // `path` carries the current mode
   if (act === 'commit') return doCommit();
   if (act === 'amend')  return doAmend();
@@ -3098,6 +3261,7 @@ async function doPull() {
   btn.disabled = false;
   btn.innerHTML = original;
   if (!result.success) {
+    if (result.conflict) return conflictStopped('Pull');
     alert(`Pull failed: ${result.error}`);
     return;
   }
@@ -3111,6 +3275,7 @@ async function doPullBranch(branch) {
   showToast(`Pulling ${branch}…`);
   const result = await window.gitApp.pullBranch(state.repoPath, branch);
   if (!result.success) {
+    if (result.conflict) return conflictStopped('Pull');
     alert(`Pull failed: ${result.error}`);
     return;
   }
@@ -3128,6 +3293,7 @@ async function doRebase() {
   btn.disabled = false;
   btn.innerHTML = original;
   if (!result.success) {
+    if (result.conflict) return conflictStopped('Rebase');
     alert(`Rebase failed: ${result.error}`);
     return;
   }
@@ -3145,6 +3311,7 @@ async function doRebaseOnto(branch) {
   btn.disabled = false;
   btn.innerHTML = original;
   if (!result.success) {
+    if (result.conflict) return conflictStopped('Rebase');
     alert(`Rebase failed: ${result.error}`);
     return;
   }

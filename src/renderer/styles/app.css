@@ -1507,3 +1507,30 @@ body.no-detail #detail-panel, body.no-detail #detail-resizer { display: none; }
   color: var(--text-muted); font-size: 12px; line-height: 1; cursor: pointer;
 }
 #detail-close:hover { background: var(--bg-hover); color: var(--text-pri); }
+
+/* ─── Conflicts: banner + conflicted files ──────────────────────────────────── */
+#op-banner { flex-shrink: 0; background: rgba(230,219,116,0.12); border-bottom: 1px solid rgba(230,219,116,0.45); padding: 8px 14px; }
+#op-banner[hidden] { display: none; }
+.op-inner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-pri); }
+.op-ico { color: var(--amber); font-size: 14px; }
+.op-text { flex: 1; min-width: 220px; }
+.op-text b { color: var(--amber); font-weight: 600; }
+.op-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.op-btn { font-family: var(--font); font-size: 12px; padding: 4px 10px; border-radius: 5px; cursor: pointer; background: transparent; color: var(--text-sec); border: 1px solid var(--border-lt); }
+.op-btn:hover:not(:disabled) { color: var(--text-pri); background: var(--bg-hover); }
+.op-btn.primary { background: var(--green); color: var(--bg-deep); border-color: transparent; font-weight: 700; }
+.op-btn.primary:hover:not(:disabled) { background: var(--green); filter: brightness(1.08); color: var(--bg-deep); }
+.op-btn.danger { color: var(--pink); border-color: rgba(249,38,114,0.5); }
+.op-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.op-link { background: none; border: none; color: var(--teal); text-decoration: underline; cursor: pointer; font-family: var(--font); font-size: 11px; padding: 0 4px; }
+
+.wd-conflicts .wd-head { color: var(--pink); }
+.wd-conflict-hint { font-size: 11px; color: var(--text-muted); margin: 0 0 6px; }
+.wd-conflict { padding: 8px 8px 8px; border: 1px solid rgba(249,38,114,0.35); border-radius: 6px; margin: 5px 0; background: rgba(249,38,114,0.06); }
+.wc-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wc-top .wd-path { flex: 1; min-width: 0; }
+.wc-kind { font-size: 11px; color: var(--text-muted); margin: 2px 0 7px 22px; }
+.wc-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.wc-actions .wd-bulk { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-note { font-size: 12px; color: var(--text-sec); background: var(--bg-deep); border: 1px solid var(--border-lt); border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+.wd.wd-locked .wd-commit { display: none; }
