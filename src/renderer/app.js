@@ -354,6 +354,8 @@ function bindEvents() {
     };
     showFileDiff();
   });
+  // Click a conflicted file's name to see its conflict
+  on('detail-diff', 'click', '.wd-conflict .wc-top', el => viewConflict(el.closest('.wd-conflict').dataset.path));
   // Remember which folders are collapsed in the file trees. `toggle` does not
   // bubble, so listen in the capture phase.
   $('detail-diff').addEventListener('toggle', e => {
@@ -2413,6 +2415,13 @@ async function doAbortAndMerge() {
 }
 
 // One conflicted file: keep one side, open it in VS Code, or mark it resolved.
+// Show the two versions of a conflicted file in the side-by-side diff viewer.
+function viewConflict(file) {
+  const op = state.op || {};
+  state.fileDiff = { wip: true, conflict: true, file, staged: false, untracked: false, ourLabel: op.ourLabel, theirLabel: op.theirLabel };
+  showFileDiff();
+}
+
 async function resolveConflictAction(act, file) {
   if (!state.repoPath || !file) return;
   const repo = state.repoPath;
@@ -2433,6 +2442,7 @@ async function resolveConflictAction(act, file) {
     res = await window.gitApp.resolveFile(repo, file, { action: 'take', side: act === 'res-ours' ? 'ours' : 'theirs' });
   }
   if (!res.success) alert(`Could not resolve ${file}: ${res.error}`);
+  else if (state.fileDiff && state.fileDiff.conflict && state.fileDiff.file === file) closeFileDiff();
   await refreshStatus();
   await refreshOpState();
 }
@@ -2743,11 +2753,13 @@ async function showFileDiff() {
   const view = $('diff-view');
   collapseSidebarForDiff();
   view.style.display = 'flex';
-  $('dv-title').textContent = v.oldFile && v.oldFile !== v.file ? `${v.oldFile}  →  ${v.file}` : v.file;
+  $('dv-title').textContent = v.conflict
+    ? `${v.file}   ·   conflict: left = ${v.ourLabel || 'current'}, right = ${v.theirLabel || 'incoming'}`
+    : v.oldFile && v.oldFile !== v.file ? `${v.oldFile}  →  ${v.file}` : v.file;
   $('dv-stats').innerHTML = '';
   $('dv-mode').textContent = state.diffMode === 'full' ? 'Changes only' : 'Full file';
   applyDiffWrap();
-  $('dv-discard').style.display = v.wip ? '' : 'none';
+  $('dv-discard').style.display = v.wip && !v.conflict ? '' : 'none';
   $('dv-body').innerHTML = '<div class="dv-msg">Loading diff…</div>';
   $('dv-map').style.display = 'none';
   state.dvModel = null;
@@ -2760,7 +2772,9 @@ async function showFileDiff() {
   });
 
   // Commit files and working-directory files load through different handlers.
-  const fetchDiff = ctx => v.wip
+  const fetchDiff = ctx => v.conflict
+    ? window.gitApp.conflictDiff(state.repoPath, v.file, ctx)
+    : v.wip
     ? window.gitApp.fileDiff(state.repoPath, v.file, v.staged, v.untracked, ctx)
     : window.gitApp.commitFileDiff(state.repoPath, v.sha, v.file, v.oldFile, ctx);
 
@@ -2849,6 +2863,7 @@ async function renderWipDetail() {
       <div class="wc-top"><span class="wd-status wd-del" title="In conflict">!</span><span class="wd-path" title="${f.path}">${f.path}</span></div>
       <div class="wc-kind">${kindText(f)}</div>
       <div class="wc-actions">
+        <button class="wd-bulk" data-act="res-view" data-path="${f.path}" title="See both versions side by side: ${ourL} on the left, ${theirL} on the right">View conflict</button>
         ${keepBtn(f, 'ours', ourL, 'res-ours')}
         ${keepBtn(f, 'theirs', theirL, 'res-theirs')}
         <button class="wd-bulk" data-act="res-vscode" data-path="${f.path}" title="Open this file in VS Code to combine both versions">Open in VS Code</button>
@@ -2944,6 +2959,7 @@ async function refreshStatus() {
 async function handleWipAction(act, path) {
   if (!state.repoPath) return;
   if (act === 'stash') return showStashModal();
+  if (act === 'res-view') return viewConflict(path);
   if (act === 'res-ours' || act === 'res-theirs' || act === 'res-mark' || act === 'res-vscode') return resolveConflictAction(act, path);
   if (act === 'toggle-file-view') return switchFileView(path); // `path` carries the current mode
   if (act === 'commit') return doCommit();

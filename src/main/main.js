@@ -816,6 +816,33 @@ ipcMain.handle('git:resolveFile', async (event, { repoPath, file, action, side, 
   }
 });
 
+// The two competing versions of a conflicted file, as a unified diff the side-by-side
+// viewer can show: left = "ours" (git stage 2), right = "theirs" (stage 3). A side that
+// deleted the file shows as empty.
+ipcMain.handle('git:conflictDiff', async (event, { repoPath, file, context }) => {
+  let dir = null;
+  try {
+    if (!safeRepoFile(repoPath, file)) return { success: false, error: 'Invalid file.' };
+    const stage = async n => {
+      const r = await gitRun(repoPath, ['show', `:${n}:${file}`]);
+      return r.code === 0 ? r.stdout : '';
+    };
+    const [ours, theirs] = [await stage(2), await stage(3)];
+    if (ours.includes('\0') || theirs.includes('\0')) return { success: true, diff: 'Binary files differ' };
+    dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gitdenn-conflict-'));
+    fs.writeFileSync(path.join(dir, 'ours'), ours);
+    fs.writeFileSync(path.join(dir, 'theirs'), theirs);
+    const unified = context === 'full' ? 1000000 : 5;
+    // `git diff --no-index` exits 1 when the files differ; that is the normal case.
+    const d = await gitRun(dir, ['diff', '--no-index', '--no-color', `--unified=${unified}`, 'ours', 'theirs']);
+    return { success: true, diff: d.stdout };
+  } catch (err) {
+    return { success: false, error: err.message };
+  } finally {
+    if (dir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* temp files; harmless */ } }
+  }
+});
+
 // Continue / skip / abort whatever operation is in progress.
 ipcMain.handle('git:opAction', async (event, { repoPath, action }) => {
   try {

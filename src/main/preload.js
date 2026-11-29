@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('gitApp', {
   merge: (repoPath, branch) => ipcRenderer.invoke('git:merge', { repoPath, branch }),
   opState: (repoPath) => ipcRenderer.invoke('git:opState', { repoPath }),
   resolveFile: (repoPath, file, opts) => ipcRenderer.invoke('git:resolveFile', { repoPath, file, ...(opts || {}) }),
+  conflictDiff: (repoPath, file, context) => ipcRenderer.invoke('git:conflictDiff', { repoPath, file, context }),
   opAction: (repoPath, action) => ipcRenderer.invoke('git:opAction', { repoPath, action }),
   openFileInVscode: (repoPath, file) => ipcRenderer.invoke('shell:openFileInVscode', { repoPath, file }),
   rebaseOnto:  (repoPath, branch) => ipcRenderer.invoke('git:rebaseOnto', { repoPath, branch }),
