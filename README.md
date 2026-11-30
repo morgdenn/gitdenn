@@ -20,7 +20,7 @@
 - **Clone** any public or private Git repo via URL (with progress)
 - **Open** existing local repositories
 - **Recent repos** list (persisted in localStorage) — each repo gets a small icon: a logo/favicon file found in the project itself if there is one, otherwise the GitHub owner's avatar (organisation logo or personal profile picture); the same icon is shown beside the repo name in the toolbar
-- **Open in GitHub** (when the remote is on GitHub) and **Open in VS Code**
+- **Open in GitHub / GitLab / Bitbucket** (named after the remote's host, hidden for other hosts) and **Open in VS Code**
 
 **Commit graph**
 - Branching/merging lane visualisation on an HTML Canvas, ordered newest-first
@@ -44,7 +44,7 @@
 - **Local branches show whether they are on origin**: a muted cloud when the branch also exists on origin, an amber dashed struck-through cloud when it is local only
 - **The cloud icon on each local branch shows its status** (worked out from local git data only, no login): grey cloud = also on the remote; yellow struck cloud = local only (never pushed); green struck cloud = **merged** (its work is already in the default branch, including squash and rebase merges); red struck cloud = **remote deleted** (it was pushed, the remote branch has since gone, and it isn't clearly merged). Hover the icon for a pop-out explaining its state.
 - **Graph: the theme green is reserved for the default branch** (main/master first-parent line, incl. unpushed local commits); all other branches use a palette without green; the default branch is also pinned to the leftmost lane, and lanes are reused once a branch ends so the graph stays narrow. If the default branch is something else (e.g. staging) and a main/master exists too, main/master takes the leftmost lane and the default branch the second lane (in blue)
-- **Open With** dropdown in the toolbar replaces the GitHub / VS Code buttons: GitHub, VS Code, Explorer (Finder on macOS) or Terminal (Windows Terminal if installed, Terminal.app on macOS) (Ctrl+Shift+E opens VS Code)
+- **Open With** dropdown in the toolbar replaces the GitHub / VS Code buttons: GitHub, GitLab or Bitbucket (whichever hosts the remote), VS Code, Explorer (Finder on macOS) or Terminal (Windows Terminal if installed, Terminal.app on macOS) (Ctrl+Shift+E opens VS Code)
 - **The commit details panel hides** while no commit is selected, giving the graph the full width; a small ✕ in its top-right corner closes it
 - **Double-click a branch label in the graph to check it out** (a remote label switches to the matching local branch, or creates a tracking branch)
 - **Cherry-pick** from the commit right-click menu: applies the selected commit(s), oldest first, onto the current branch; on conflict it stops so you can resolve it (see Conflicts)

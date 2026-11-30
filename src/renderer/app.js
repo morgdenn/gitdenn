@@ -3232,19 +3232,25 @@ function renderDiff(stat, fileInfo = []) {
 }
 
 // ─── Fetch ────────────────────────────────────────────────────────────────────
-// Convert a git remote URL to its GitHub web URL, or null if not GitHub.
-// Handles https (github.com/user/repo(.git)) and ssh (git@github.com:user/repo).
-function githubWebUrl(remoteUrl) {
+// Turn a git remote URL into the repo's web page on GitHub, GitLab or Bitbucket.
+// Returns { name, url } or null for any other host (or no remote). Handles
+// https://[user@]host/owner/repo(.git), git@host:owner/repo(.git) and ssh://git@host[:port]/owner/repo.
+function hostWebLink(remoteUrl) {
   if (!remoteUrl) return null;
-  const m = remoteUrl.match(/github\.com[:/](.+?)(?:\.git)?\/?$/i);
-  return m ? `https://github.com/${m[1]}` : null;
+  const m = remoteUrl.trim().match(/^(?:[a-z+]+:\/\/)?(?:[^@\/]+@)?([^\/:]+)(?::\d*)?[:\/](.+?)(?:\.git)?\/?$/i);
+  if (!m) return null;
+  const host = m[1].toLowerCase();
+  const name = host.includes('github') ? 'GitHub' : host.includes('gitlab') ? 'GitLab' : host.includes('bitbucket') ? 'Bitbucket' : null;
+  return name ? { name, url: `https://${host}/${m[2]}` } : null;
 }
 
-// Show/hide the GitHub button based on whether the repo is hosted there.
+// Show/hide the hosting-site entry (GitHub / GitLab / Bitbucket) in the Open With menu.
 function updateRepoLinks() {
-  const url = githubWebUrl(state.remoteUrl);
-  state.githubUrl = url;
-  $('open-with-github').style.display = url ? '' : 'none';
+  const link = hostWebLink(state.remoteUrl);
+  state.hostLink = link;
+  const btn = $('open-with-host');
+  btn.style.display = link ? '' : 'none';
+  if (link) btn.textContent = link.name;
 }
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
@@ -3260,7 +3266,7 @@ function nameOpenWithItems() {
 async function openRepoWith(target) {
   if (!state.repoPath) return;
   let res = { success: true };
-  if (target === 'github') { if (state.githubUrl) res = await window.gitApp.openExternal(state.githubUrl); }
+  if (target === 'host') { if (state.hostLink) res = await window.gitApp.openExternal(state.hostLink.url); }
   else if (target === 'vscode') res = await window.gitApp.openInVscode(state.repoPath);
   else if (target === 'explorer') res = await window.gitApp.openExplorer(state.repoPath);
   else if (target === 'terminal') res = await window.gitApp.openTerminal(state.repoPath);
