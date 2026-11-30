@@ -1,6 +1,6 @@
 name: Release
 
-# Build the Windows and macOS apps and publish them to a GitHub Release.
+# Build the Windows, macOS and Linux apps and publish them to a GitHub Release.
 # Trigger by pushing a version tag (e.g. v1.0.0), or run manually.
 on:
   push:
@@ -21,6 +21,8 @@ jobs:
             args: --win
           - os: macos-latest
             args: --mac
+          - os: ubuntu-latest
+            args: --linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

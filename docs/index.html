@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitDenn — a desktop Git client</title>
-<meta name="description" content="GitDenn is a fast, free desktop Git client that shows your commit history as an interactive branch graph. Windows and macOS.">
+<meta name="description" content="GitDenn is a fast, free desktop Git client that shows your commit history as an interactive branch graph. Windows, macOS and Linux.">
 <link rel="icon" href="icon.png">
 <style>
   :root {
@@ -93,7 +93,7 @@
       <a class="btn" id="dl-alt" href="https://github.com/morgdenn/gitdenn/releases/latest" hidden></a>
     </div>
     <div class="version" id="version"></div>
-    <p class="note">Windows and macOS. All downloads are on the <a href="https://github.com/morgdenn/gitdenn/releases/latest">releases page</a>.</p>
+    <p class="note">Windows, macOS and Linux. All downloads are on the <a href="https://github.com/morgdenn/gitdenn/releases/latest">releases page</a>.</p>
   </div>
 
   <section id="features"><div class="wrap">
@@ -118,6 +118,7 @@
     <table>
       <tr><th>Windows</th><td>Run the installer. If SmartScreen appears, choose <strong>More info → Run anyway</strong>. A portable <code>.exe</code> is also provided.</td></tr>
       <tr><th>macOS</th><td>Open the <code>.dmg</code> and drag GitDenn to Applications. On first launch, <strong>right-click → Open</strong>. Use <code>arm64</code> for Apple silicon, <code>x64</code> for Intel.</td></tr>
+      <tr><th>Linux</th><td>Download the <code>.AppImage</code>, make it executable (<code>chmod +x</code>) and run it, or install the <code>.deb</code> on Debian and Ubuntu. 64-bit Intel/AMD.</td></tr>
       <tr><th>Requires</th><td>Git installed and on your PATH.</td></tr>
     </table>
   </div></section>
@@ -143,7 +144,7 @@ npm start</code></pre>
   var alt = document.getElementById('dl-alt');
   var ver = document.getElementById('version');
   var sys = (navigator.platform || '') + ' ' + (navigator.userAgent || '');
-  var os = /Win/i.test(sys) ? 'win' : /Mac/i.test(sys) ? 'mac' : 'other';
+  var os = /Win/i.test(sys) ? 'win' : /Mac/i.test(sys) ? 'mac' : /Linux|X11/i.test(sys) && !/Android/i.test(sys) ? 'linux' : 'other';
 
   fetch('https://api.github.com/repos/morgdenn/gitdenn/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -152,6 +153,7 @@ npm start</code></pre>
       var find = function (re) { return a.find(function (x) { return re.test(x.name); }); };
       var winSetup = find(/Setup.*\.exe$/i) || find(/\.exe$/i);
       var winPortable = a.find(function (x) { return /\.exe$/i.test(x.name) && !/Setup/i.test(x.name); });
+      var linAppImage = find(/\.AppImage$/i), linDeb = find(/\.deb$/i);
       var macArm = find(/arm64\.dmg$/i), macX64 = find(/x64\.dmg$/i);
       ver.textContent = 'Latest version: ' + (rel.tag_name || '');
 
@@ -162,6 +164,9 @@ npm start</code></pre>
       } else if (os === 'mac' && (macArm || macX64)) {
         set(main, macArm || macX64, 'Download for macOS' + (macArm ? ' (Apple silicon)' : ''));
         if (macArm && macX64) set(alt, macX64, 'macOS (Intel)');
+      } else if (os === 'linux' && (linAppImage || linDeb)) {
+        set(main, linAppImage || linDeb, 'Download for Linux' + (linAppImage ? ' (AppImage)' : ' (.deb)'));
+        if (linAppImage && linDeb) set(alt, linDeb, 'Debian / Ubuntu .deb');
       } else {
         main.textContent = 'See all downloads';
         if (winSetup) set(alt, winSetup, 'Windows installer');

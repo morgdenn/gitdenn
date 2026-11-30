@@ -15,7 +15,8 @@
     "dev": "electron . --dev",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --win",
-    "distMac": "electron-builder --mac"
+    "distMac": "electron-builder --mac",
+    "distLinux": "electron-builder --linux"
   },
   "dependencies": {
     "simple-git": "^3.22.0"
@@ -68,6 +69,16 @@
         }
       ],
       "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "category": "Development",
+      "maintainer": "Morgan Denn <noreply@gitdenn.com>",
+      "synopsis": "A desktop Git client that shows your history as a graph",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     }
   }
 }
