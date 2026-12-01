@@ -96,6 +96,8 @@ body {
 #app-version button[hidden] { display: none; }
 #app-version button:hover { color: var(--text-pri); }
 #app-ver-status { overflow: hidden; text-overflow: ellipsis; }
+#app-ver-status::before { content: "-"; color: var(--text-dim); }
+#app-version { gap: 5px; }
 #app-ver-status.has-update { color: var(--accent-lt); }
 #app-ver-status.checking { cursor: default; }
 #app-ver-status .btn-spinner { width: 10px; height: 10px; }
