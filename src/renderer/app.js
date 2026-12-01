@@ -3255,6 +3255,8 @@ function updateRepoLinks() {
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
 function nameOpenWithItems() {
+  // Lets the stylesheet treat platforms differently (e.g. no drag regions on Linux).
+  document.documentElement.classList.add('plat-' + window.gitApp.platform);
   const label = { win32: 'Explorer', darwin: 'Finder' }[window.gitApp.platform] || 'Files';
   const el = document.querySelector('#open-with-menu [data-open="explorer"]');
   if (el) el.textContent = label;

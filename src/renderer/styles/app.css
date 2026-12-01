@@ -552,6 +552,9 @@ body.row-resizing { cursor: row-resize; user-select: none; }
   padding-right: calc(14px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
 }
 /* Draggable strip across the top of the welcome screen (it has no toolbar) */
+/* Linux keeps the system title bar, so the draggable strips aren't needed there, and on some
+   Linux setups (X11/WSLg) a drag region swallows mouse clicks. Turn them all off. */
+html.plat-linux *, html.plat-linux #welcome-screen::before { -webkit-app-region: no-drag !important; }
 #welcome-screen::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: var(--toolbar-h); -webkit-app-region: drag; }
 
 #repo-name-display {

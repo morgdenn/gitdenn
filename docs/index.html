@@ -118,7 +118,7 @@
     <table>
       <tr><th>Windows</th><td>Run the installer. If SmartScreen appears, choose <strong>More info → Run anyway</strong>. A portable <code>.exe</code> is also provided.</td></tr>
       <tr><th>macOS</th><td>Open the <code>.dmg</code> and drag GitDenn to Applications. On first launch, <strong>right-click → Open</strong>. Use <code>arm64</code> for Apple silicon, <code>x64</code> for Intel.</td></tr>
-      <tr><th>Linux</th><td>Download the <code>.AppImage</code>, make it executable (<code>chmod +x</code>) and run it, or install the <code>.deb</code> on Debian and Ubuntu. 64-bit Intel/AMD.</td></tr>
+      <tr><th>Linux</th><td>64-bit Intel/AMD. On Debian or Ubuntu (WSL included) install the <code>.deb</code> &mdash; <code>sudo apt install ./GitDenn-*-linux-amd64.deb</code> &mdash; and apt fetches every library GitDenn needs. Otherwise download the <code>.AppImage</code>, run <code>chmod +x</code> on it, and start it; it needs <code>libfuse2</code> (or run it with <code>--appimage-extract-and-run</code>) plus the usual Electron libraries such as GTK&nbsp;3 and NSS.</td></tr>
       <tr><th>Requires</th><td>Git installed and on your PATH.</td></tr>
     </table>
   </div></section>
