@@ -3255,9 +3255,9 @@ function updateRepoLinks() {
 }
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
-// Version label at the bottom of the sidebar. Hover shows the platform; click opens
-// the releases page. Once a day it asks GitHub for the latest release and says so when
-// a newer one exists (silent if offline).
+// Version label at the bottom of the sidebar. Hover shows the platform. Once a day it
+// asks GitHub for the latest release; clicking the label opens the releases page and
+// re-checks right away.
 const RELEASES_URL = 'https://github.com/morgdenn/gitdenn/releases';
 const UPDATE_CHECK_MS = 24 * 3600 * 1000;
 
@@ -3269,16 +3269,54 @@ function isNewerVersion(a, b) {
   return false;
 }
 
-// Latest release tag, from the once-a-day cache or GitHub. null if unknown.
-async function latestReleaseTag() {
-  try {
-    const c = JSON.parse(localStorage.getItem('updateCheck') || 'null');
-    if (c && c.tag && Date.now() - c.at < UPDATE_CHECK_MS) return c.tag;
-  } catch (e) { /* no cache */ }
+// Latest release tag, from the once-a-day cache or GitHub (`force` skips the cache).
+// null if it can't be determined.
+async function latestReleaseTag(force) {
+  if (!force) {
+    try {
+      const c = JSON.parse(localStorage.getItem('updateCheck') || 'null');
+      if (c && c.tag && Date.now() - c.at < UPDATE_CHECK_MS) return c.tag;
+    } catch (e) { /* no cache */ }
+  }
   const r = await window.gitApp.latestRelease();
   if (!r || !r.success || !r.tag) return null;
   try { localStorage.setItem('updateCheck', JSON.stringify({ at: Date.now(), tag: r.tag })); } catch (e) { /* ignore */ }
   return r.tag;
+}
+
+// Check for a newer release and show the result in the label: "latest", "update
+// available (vX)", or "couldn't check". Clicking the label runs this with `force`.
+async function checkForUpdate(force) {
+  const btn = $('app-version');
+  const info = state.appInfo;
+  if (!btn || !info) return;
+  const os = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[info.platform] || info.platform;
+  const base = `GitDenn ${info.version} · ${os} ${info.arch}
+Electron ${info.electron}`;
+  const v = `v${info.version}`;
+  btn.classList.remove('has-update');
+  if (force) { btn.textContent = `${v} · checking…`; btn.title = base; }
+  const tag = await latestReleaseTag(force).catch(() => null);
+  if (!tag) {
+    if (force) {
+      btn.textContent = `${v} · couldn't check`;
+      btn.title = `${base}
+Could not reach GitHub. Click to try again`;
+    } else {
+      btn.textContent = v;
+      btn.title = `${base}
+Click to check for updates`;
+    }
+  } else if (isNewerVersion(tag, info.version)) {
+    btn.textContent = `${v} · update available (${tag})`;
+    btn.classList.add('has-update');
+    btn.title = `${base}
+A newer version, ${tag}, is available. Click to open the releases page`;
+  } else {
+    btn.textContent = `${v} · latest ✓`;
+    btn.title = `${base}
+You have the latest version. Click to check again`;
+  }
 }
 
 async function initVersionLabel() {
@@ -3286,21 +3324,13 @@ async function initVersionLabel() {
   let info;
   try { info = await window.gitApp.appInfo(); } catch (e) { return; }
   if (!info || !info.version) return;
-  const os = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[info.platform] || info.platform;
-  const base = `GitDenn ${info.version} · ${os} ${info.arch}
-Electron ${info.electron}`;
+  state.appInfo = info;
   btn.textContent = `v${info.version}`;
-  btn.title = `${base}
-Click to open the releases page`;
-  btn.addEventListener('click', () => window.gitApp.openExternal(RELEASES_URL));
-
-  const tag = await latestReleaseTag().catch(() => null);
-  if (tag && isNewerVersion(tag, info.version)) {
-    btn.textContent = `v${info.version} · update available (${tag})`;
-    btn.classList.add('has-update');
-    btn.title = `${base}
-A newer version, ${tag}, is available. Click to open the releases page`;
-  }
+  btn.addEventListener('click', () => {
+    window.gitApp.openExternal(RELEASES_URL);
+    checkForUpdate(true);
+  });
+  checkForUpdate(false);
 }
 
 function nameOpenWithItems() {
