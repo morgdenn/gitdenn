@@ -69,6 +69,7 @@ window.addEventListener('DOMContentLoaded', () => {
   bindEvents();
   setAppIcon();
   nameOpenWithItems();
+  initVersionLabel();
   // Hide the commit-details panel while no commit is selected: its content is
   // hidden exactly then (many code paths toggle it), so watch that and mirror it.
   const syncDetailPanel = () => document.body.classList.toggle('no-detail', detailContent.style.display === 'none');
@@ -3254,6 +3255,25 @@ function updateRepoLinks() {
 }
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
+// Version label at the bottom of the sidebar. Hover shows the platform; click copies
+// a one-line description of this build, handy for bug reports.
+async function initVersionLabel() {
+  const btn = $('app-version');
+  let info;
+  try { info = await window.gitApp.appInfo(); } catch (e) { return; }
+  if (!info || !info.version) return;
+  const os = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[info.platform] || info.platform;
+  const line = `GitDenn ${info.version} · ${os} ${info.arch}`;
+  btn.textContent = `v${info.version}`;
+  btn.title = `${line}
+Electron ${info.electron}
+Click to copy`;
+  btn.addEventListener('click', () => {
+    const text = `${line} (Electron ${info.electron})`;
+    navigator.clipboard.writeText(text).then(() => showToast(`Copied: ${text}`), () => showToast('Could not copy to the clipboard'));
+  });
+}
+
 function nameOpenWithItems() {
   // Lets the stylesheet treat platforms differently (e.g. no drag regions on Linux).
   document.documentElement.classList.add('plat-' + window.gitApp.platform);
