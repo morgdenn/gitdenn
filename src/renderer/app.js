@@ -3255,23 +3255,20 @@ function updateRepoLinks() {
 }
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
-// Version label at the bottom of the sidebar. Hover shows the platform; click copies
-// a one-line description of this build, handy for bug reports.
+// Version label at the bottom of the sidebar. Hover shows the platform; click opens
+// the releases page.
+const RELEASES_URL = 'https://github.com/morgdenn/gitdenn/releases';
 async function initVersionLabel() {
   const btn = $('app-version');
   let info;
   try { info = await window.gitApp.appInfo(); } catch (e) { return; }
   if (!info || !info.version) return;
   const os = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[info.platform] || info.platform;
-  const line = `GitDenn ${info.version} · ${os} ${info.arch}`;
   btn.textContent = `v${info.version}`;
-  btn.title = `${line}
+  btn.title = `GitDenn ${info.version} · ${os} ${info.arch}
 Electron ${info.electron}
-Click to copy`;
-  btn.addEventListener('click', () => {
-    const text = `${line} (Electron ${info.electron})`;
-    navigator.clipboard.writeText(text).then(() => showToast(`Copied: ${text}`), () => showToast('Could not copy to the clipboard'));
-  });
+Click to open the releases page`;
+  btn.addEventListener('click', () => window.gitApp.openExternal(RELEASES_URL));
 }
 
 function nameOpenWithItems() {
