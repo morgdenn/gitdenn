@@ -3256,19 +3256,51 @@ function updateRepoLinks() {
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
 // Version label at the bottom of the sidebar. Hover shows the platform; click opens
-// the releases page.
+// the releases page. Once a day it asks GitHub for the latest release and says so when
+// a newer one exists (silent if offline).
 const RELEASES_URL = 'https://github.com/morgdenn/gitdenn/releases';
+const UPDATE_CHECK_MS = 24 * 3600 * 1000;
+
+// Is version a newer than b? ("1.10.0" > "1.9.2"; a leading "v" is ignored.)
+function isNewerVersion(a, b) {
+  const n = v => String(v).replace(/^v/i, '').split('-')[0].split('.').map(x => parseInt(x, 10) || 0);
+  const [x, y] = [n(a), n(b)];
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+
+// Latest release tag, from the once-a-day cache or GitHub. null if unknown.
+async function latestReleaseTag() {
+  try {
+    const c = JSON.parse(localStorage.getItem('updateCheck') || 'null');
+    if (c && c.tag && Date.now() - c.at < UPDATE_CHECK_MS) return c.tag;
+  } catch (e) { /* no cache */ }
+  const r = await window.gitApp.latestRelease();
+  if (!r || !r.success || !r.tag) return null;
+  try { localStorage.setItem('updateCheck', JSON.stringify({ at: Date.now(), tag: r.tag })); } catch (e) { /* ignore */ }
+  return r.tag;
+}
+
 async function initVersionLabel() {
   const btn = $('app-version');
   let info;
   try { info = await window.gitApp.appInfo(); } catch (e) { return; }
   if (!info || !info.version) return;
   const os = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[info.platform] || info.platform;
+  const base = `GitDenn ${info.version} · ${os} ${info.arch}
+Electron ${info.electron}`;
   btn.textContent = `v${info.version}`;
-  btn.title = `GitDenn ${info.version} · ${os} ${info.arch}
-Electron ${info.electron}
+  btn.title = `${base}
 Click to open the releases page`;
   btn.addEventListener('click', () => window.gitApp.openExternal(RELEASES_URL));
+
+  const tag = await latestReleaseTag().catch(() => null);
+  if (tag && isNewerVersion(tag, info.version)) {
+    btn.textContent = `v${info.version} · update available (${tag})`;
+    btn.classList.add('has-update');
+    btn.title = `${base}
+A newer version, ${tag}, is available. Click to open the releases page`;
+  }
 }
 
 function nameOpenWithItems() {

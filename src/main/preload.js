@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('gitApp', {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', { url }),
   trashRepo: (repoPath) => ipcRenderer.invoke('repo:trash', { repoPath }),
   openExplorer: (repoPath) => ipcRenderer.invoke('shell:openExplorer', { repoPath }),
+  latestRelease: () => ipcRenderer.invoke('app:latestRelease'),
   appInfo: () => ipcRenderer.invoke('app:info'),
   openTerminal: (repoPath) => ipcRenderer.invoke('shell:openTerminal', { repoPath }),
   openInVscode: (repoPath) => ipcRenderer.invoke('shell:openInVscode', { repoPath }),

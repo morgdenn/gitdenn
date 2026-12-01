@@ -1118,6 +1118,22 @@ ipcMain.handle('app:info', () => ({
   electron: process.versions.electron, chrome: process.versions.chrome,
 }));
 
+// Latest published GitHub release (drafts and pre-releases are never returned by this
+// endpoint). Unauthenticated, generic user agent, 8s timeout; any failure is just an error.
+ipcMain.handle('app:latestRelease', async () => {
+  try {
+    const res = await fetch('https://api.github.com/repos/morgdenn/gitdenn/releases/latest', {
+      headers: { 'User-Agent': 'GitDenn', Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return { success: false, error: `HTTP ${res.status}` };
+    const j = await res.json();
+    return { success: true, tag: j.tag_name || '' };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
 ipcMain.handle('repo:trash', async (event, { repoPath }) => {
   try {
     if (typeof repoPath !== 'string' || !path.isAbsolute(repoPath)) return { success: false, error: 'Invalid path.' };

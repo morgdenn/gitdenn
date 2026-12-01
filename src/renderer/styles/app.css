@@ -85,9 +85,13 @@ body {
   font: inherit;
   font-size: 11px;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 #app-version:hover { color: var(--text-pri); }
+#app-version.has-update { color: var(--accent-lt); }
 #app-version:empty { display: none; }
 
 /* Two side-by-side collapsible/resizable menus (Repos, Branches) */
