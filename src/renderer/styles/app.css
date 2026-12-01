@@ -73,25 +73,32 @@ body {
   -webkit-app-region: no-drag;
 }
 
-/* Version label at the foot of the sidebar: click to copy the version for a bug report */
+/* Version label at the foot of the sidebar: click the number to check for updates; click the
+   status (latest / update available) to open that release on GitHub. */
 #app-version {
   flex-shrink: 0;
   height: 24px;
   padding: 0 14px;
-  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   border-top: 1px solid var(--border);
   background: var(--bg-deep);
-  color: var(--text-dim, #75715e);
-  font: inherit;
   font-size: 11px;
-  text-align: left;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
 }
-#app-version:hover { color: var(--text-pri); }
-#app-version.has-update { color: var(--accent-lt); }
+#app-version[hidden] { display: none; }
+#app-version button {
+  border: 0; background: none; padding: 0; font: inherit; color: var(--text-dim);
+  cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+#app-version button[hidden] { display: none; }
+#app-version button:hover { color: var(--text-pri); }
+#app-ver-status { overflow: hidden; text-overflow: ellipsis; }
+#app-ver-status.has-update { color: var(--accent-lt); }
+#app-ver-status.checking { cursor: default; }
+#app-ver-status .btn-spinner { width: 10px; height: 10px; }
 #app-version:empty { display: none; }
 
 /* Two side-by-side collapsible/resizable menus (Repos, Branches) */

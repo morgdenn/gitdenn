@@ -3256,8 +3256,8 @@ function updateRepoLinks() {
 
 // Name the file-manager entry after the OS: Explorer (Windows), Finder (macOS), Files (Linux).
 // Version label at the bottom of the sidebar. Hover shows the platform. Once a day it
-// asks GitHub for the latest release; clicking the label opens the releases page and
-// re-checks right away.
+// asks GitHub for the latest release; clicking the number re-checks right away, and
+// clicking the status opens that release on GitHub.
 const RELEASES_URL = 'https://github.com/morgdenn/gitdenn/releases';
 const UPDATE_CHECK_MS = 24 * 3600 * 1000;
 
@@ -3284,51 +3284,63 @@ async function latestReleaseTag(force) {
   return r.tag;
 }
 
-// Check for a newer release and show the result in the label: "latest", "update
-// available (vX)", or "couldn't check". Clicking the label runs this with `force`.
+// Check for a newer release and show the result next to the version number: a spinner
+// while it runs, then "latest", "update available (vX)" or "couldn't check". Clicking the
+// status opens that release on GitHub (or retries after a failed check).
 async function checkForUpdate(force) {
-  const btn = $('app-version');
+  const num = $('app-ver-num'), st = $('app-ver-status');
   const info = state.appInfo;
-  if (!btn || !info) return;
+  if (!num || !st || !info || state.updateChecking) return;
+  state.updateChecking = true;
   const os = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[info.platform] || info.platform;
   const base = `GitDenn ${info.version} · ${os} ${info.arch}
 Electron ${info.electron}`;
-  const v = `v${info.version}`;
-  btn.classList.remove('has-update');
-  if (force) { btn.textContent = `${v} · checking…`; btn.title = base; }
-  const tag = await latestReleaseTag(force).catch(() => null);
-  if (!tag) {
-    if (force) {
-      btn.textContent = `${v} · couldn't check`;
-      btn.title = `${base}
-Could not reach GitHub. Click to try again`;
-    } else {
-      btn.textContent = v;
-      btn.title = `${base}
+  num.title = `${base}
 Click to check for updates`;
-    }
+  st.hidden = false;
+  st.className = 'checking';
+  st.innerHTML = '<span class="btn-spinner"></span>';
+  st.title = 'Checking for updates…';
+  state.updateStatus = 'checking';
+  let tag = null;
+  // On a manual check keep the spinner up for a moment, so it is clear a check happened.
+  const minSpin = force ? new Promise(r => setTimeout(r, 700)) : null;
+  try { tag = await latestReleaseTag(force); } catch (e) { /* offline */ }
+  if (minSpin) await minSpin;
+  state.updateChecking = false;
+  st.className = '';
+  if (!tag) {
+    state.updateStatus = 'failed';
+    st.textContent = "couldn't check";
+    st.title = 'Could not reach GitHub. Click to try again';
   } else if (isNewerVersion(tag, info.version)) {
-    btn.textContent = `${v} · update available (${tag})`;
-    btn.classList.add('has-update');
-    btn.title = `${base}
-A newer version, ${tag}, is available. Click to open the releases page`;
+    state.updateStatus = 'update';
+    state.updateTag = tag;
+    st.textContent = `update available (${tag})`;
+    st.className = 'has-update';
+    st.title = `Version ${tag} is available. Click to open it on GitHub`;
   } else {
-    btn.textContent = `${v} · latest ✓`;
-    btn.title = `${base}
-You have the latest version. Click to check again`;
+    state.updateStatus = 'latest';
+    st.textContent = 'latest ✓';
+    st.title = `You have the latest version. Click to open v${info.version} on GitHub`;
   }
 }
 
 async function initVersionLabel() {
-  const btn = $('app-version');
   let info;
   try { info = await window.gitApp.appInfo(); } catch (e) { return; }
   if (!info || !info.version) return;
   state.appInfo = info;
-  btn.textContent = `v${info.version}`;
-  btn.addEventListener('click', () => {
-    window.gitApp.openExternal(RELEASES_URL);
-    checkForUpdate(true);
+  $('app-version').hidden = false;
+  $('app-ver-num').textContent = `v${info.version}`;
+  // The version number re-checks right away (skipping the once-a-day cache).
+  $('app-ver-num').addEventListener('click', () => checkForUpdate(true));
+  // The status opens the release it names; after a failed check it retries.
+  $('app-ver-status').addEventListener('click', () => {
+    const s = state.updateStatus;
+    if (s === 'update') window.gitApp.openExternal(`${RELEASES_URL}/tag/${state.updateTag}`);
+    else if (s === 'latest') window.gitApp.openExternal(`${RELEASES_URL}/tag/v${info.version}`);
+    else if (s === 'failed') checkForUpdate(true);
   });
   checkForUpdate(false);
 }
