@@ -165,7 +165,10 @@
             </div>
             <label style="margin-top:12px;">Destination</label>
             <div class="path-row">
-              <input type="text" id="clone-dest" placeholder="Choose folder..." readonly />
+              <div class="dest-field">
+                <input type="text" id="clone-dest" placeholder="Choose folder..." readonly />
+                <div id="clone-dest-ghost" class="dest-ghost" aria-hidden="true"></div>
+              </div>
               <button class="browse-btn" id="clone-browse">Browse</button>
             </div>
             <div id="clone-progress" style="display:none;">

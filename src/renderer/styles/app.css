@@ -567,6 +567,16 @@ body.row-resizing { cursor: row-resize; user-select: none; }
   gap: 8px;
 }
 
+/* Clone destination: the repo's folder name is shown after the chosen folder, greyed out */
+.dest-field { position: relative; flex: 1; min-width: 0; }
+.dest-ghost {
+  position: absolute; inset: 0; display: flex; align-items: center;
+  padding: 0 11px; font-family: var(--font); font-size: 13px;
+  white-space: pre; overflow: hidden; pointer-events: none;
+}
+.dest-ghost .inv { visibility: hidden; }
+.dest-ghost .ghost { color: var(--text-dim); }
+
 /* Clone dialog: HTTPS URL / From GitHub tabs */
 .modal.modal-wide { width: 600px; }
 .clone-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: -4px 0 10px; }

@@ -130,6 +130,7 @@ function bindEvents() {
   $('clone-cancel').addEventListener('click', hideCloneModal);
   $('clone-cancel-2').addEventListener('click', hideCloneModal);
   $('clone-browse').addEventListener('click', browseDestination);
+  $('clone-url').addEventListener('input', updateCloneDestGhost);
   $('clone-confirm').addEventListener('click', doClone);
 
 
@@ -802,6 +803,7 @@ function hideCloneModal() {
   $('clone-url').value = '';
   $('clone-dest').value = '';
   cloneBrowseClosed();
+  updateCloneDestGhost();
 }
 
 function showBranchModal() {
@@ -997,7 +999,31 @@ async function doCreateBranch() {
 
 async function browseDestination() {
   const folder = await window.gitApp.chooseFolder();
-  if (folder) $('clone-dest').value = folder;
+  if (folder) { $('clone-dest').value = folder; updateCloneDestGhost(); }
+}
+
+// The folder name git will create for a clone URL (https://host/owner/repo.git, git@host:owner/repo).
+function cloneRepoName(url) {
+  const parts = (url || '').trim().replace(/[\/]+$/, '').split(/[\/:]/);
+  return (parts.pop() || '').replace(/\.git$/, '');
+}
+
+// Show "<sep>repo-name" in grey after the chosen destination, so it is clear the repo is cloned
+// INTO a new folder of that name inside the folder picked. Uses the OS's own path separator.
+function updateCloneDestGhost() {
+  const ghost = $('clone-dest-ghost');
+  const dest = $('clone-dest').value;
+  const name = cloneRepoName($('clone-url').value);
+  ghost.textContent = '';
+  if (!dest || !name || cloneBrowseLocalPath()) return;
+  const sep = window.gitApp.platform === 'win32' ? String.fromCharCode(92) : '/';
+  const inv = document.createElement('span');
+  inv.className = 'inv';
+  inv.textContent = dest.endsWith('/') || dest.endsWith(String.fromCharCode(92)) ? dest.slice(0, -1) : dest;
+  const g = document.createElement('span');
+  g.className = 'ghost';
+  g.textContent = sep + name;
+  ghost.append(inv, g);
 }
 
 async function doClone() {
@@ -1008,7 +1034,7 @@ async function doClone() {
   const dest = $('clone-dest').value.trim();
   if (!url || !dest) return alert('Please enter a URL and destination.');
 
-  const repoName = url.split('/').pop().replace(/\.git$/, '') || 'repo';
+  const repoName = cloneRepoName(url) || 'repo';
   const targetDir = `${dest}/${repoName}`;
 
   $('clone-confirm').disabled = true;

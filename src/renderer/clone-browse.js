@@ -81,6 +81,7 @@ function cloneBrowseLocalPath() {
 }
 function refreshCloneButton() {
   $('clone-confirm').textContent = cloneBrowseLocalPath() ? 'Open' : 'Clone';
+  updateCloneDestGhost();
 }
 
 async function loadGhOwners() {
@@ -167,5 +168,6 @@ function selectGhRepo(i) {
   ghBrowse.selected = r;
   $('clone-url').value = r.cloneUrl;
   refreshCloneButton();
+  updateCloneDestGhost();
   renderGhRepos();
 }
