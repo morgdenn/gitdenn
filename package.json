@@ -71,6 +71,7 @@
       "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
     "linux": {
+      "icon": "build/icons",
       "category": "Development",
       "maintainer": "Morgan Denn <noreply@gitdenn.com>",
       "synopsis": "A desktop Git client that shows your history as a graph",
