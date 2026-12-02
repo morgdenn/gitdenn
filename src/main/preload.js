@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('gitApp', {
   openExplorer: (repoPath) => ipcRenderer.invoke('shell:openExplorer', { repoPath }),
   latestRelease: () => ipcRenderer.invoke('app:latestRelease'),
   githubLocalOwners: (paths) => ipcRenderer.invoke('github:localOwners', { paths }),
-  githubRepos: (owner) => ipcRenderer.invoke('github:repos', { owner }),
+  githubRepos: (owner, refreshAccounts) => ipcRenderer.invoke('github:repos', { owner, refreshAccounts: !!refreshAccounts }),
   appInfo: () => ipcRenderer.invoke('app:info'),
   openTerminal: (repoPath) => ipcRenderer.invoke('shell:openTerminal', { repoPath }),
   openInVscode: (repoPath) => ipcRenderer.invoke('shell:openInVscode', { repoPath }),

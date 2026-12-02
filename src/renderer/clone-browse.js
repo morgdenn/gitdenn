@@ -116,9 +116,9 @@ async function loadGhRepos(owner, force) {
   const mySeq = ++ghBrowse.seq;
   let res = force ? null : ghBrowse.cache[key];
   if (!res) {
-    render('gh-status', html`<span class="btn-spinner"></span> Loading ${owner}'s repositories…`);
+    render('gh-status', html`<span class="btn-spinner"></span> Loading ${owner}'s repositories… (large organisations can take a few seconds)`);
     render('gh-list', '');
-    res = await window.gitApp.githubRepos(owner);
+    res = await window.gitApp.githubRepos(owner, !!force);
     if (mySeq !== ghBrowse.seq) return; // a newer request replaced this one
     if (res && res.success) ghBrowse.cache[key] = res;
   }
@@ -129,8 +129,9 @@ async function loadGhRepos(owner, force) {
     return;
   }
   ghBrowse.repos = res.repos;
-  const who = res.signedInAs
-    ? `Signed in to GitHub as ${res.signedInAs}: private repos you can access are included.`
+  const accts = res.signedInAs || [];
+  const who = accts.length
+    ? `Signed in to GitHub as ${accts.join(' and ')}: private repos any of them can access are included.`
     : 'Not signed in, so only public repos are shown. Git signs in to GitHub the first time you clone a private repo.';
   const n = res.repos.length;
   render('gh-status', html`${n} ${n === 1 ? 'repo' : 'repos'}${res.truncated ? ' (the most recent ones)' : ''}. ${who}`);
