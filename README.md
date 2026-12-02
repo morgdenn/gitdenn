@@ -17,7 +17,7 @@
 ## Features
 
 **Repository**
-- **Clone** any public or private Git repo via URL (with progress); the destination shows the new repo folder greyed out after the chosen folder (e.g. `C:epos` then `gitdenn`), using the OS path separator
+- **Clone** any public or private Git repo via URL (with progress); the destination shows the new repo folder greyed out after the chosen folder, using the OS path separator
 - **Clone from GitHub**: the Clone dialog has an *HTTPS URL* tab and a *From GitHub* tab. The second lists the GitHub users and organisations behind the repos already in your Repos list; pick one to see every repo of theirs you can access (private ones too when Git is signed in to GitHub; every account Git knows about is used, including ones set per folder through `includeIf`), filter it, and clone. Repos you already have show "in your repos" and just open
 - **Open** existing local repositories
 - **Recent repos** list (persisted in localStorage) — each repo gets a small icon: a logo/favicon file found in the project itself if there is one, otherwise the GitHub owner's avatar (organisation logo or personal profile picture); the same icon is shown beside the repo name in the toolbar
