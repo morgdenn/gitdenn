@@ -88,6 +88,11 @@ body {
   overflow: hidden;
 }
 #app-version[hidden] { display: none; }
+/* The label must never widen the sidebar: it takes the sidebar's width (min-width) but adds
+   nothing to its natural width. With both panels collapsed (diff open) only the number is shown. */
+#app-version { width: 0; min-width: 100%; }
+#sidebar:has(#repos-panel.collapsed):has(#branches-panel.collapsed) #app-version { padding: 0 6px; }
+#sidebar:has(#repos-panel.collapsed):has(#branches-panel.collapsed) #app-ver-status { display: none; }
 #app-version button {
   border: 0; background: none; padding: 0; font: inherit; color: var(--text-dim);
   cursor: pointer; white-space: nowrap;
