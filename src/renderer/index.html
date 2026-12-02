@@ -144,8 +144,25 @@
             <button class="modal-close" id="clone-cancel">✕</button>
           </div>
           <div class="modal-body">
-            <label>Repository URL</label>
-            <input type="text" id="clone-url" placeholder="https://github.com/user/repo.git" />
+            <div id="clone-tabs" class="clone-tabs">
+              <button type="button" class="clone-tab active" data-tab="url">HTTPS URL</button>
+              <button type="button" class="clone-tab" data-tab="github">From GitHub</button>
+            </div>
+            <div id="clone-pane-url">
+              <label>Repository URL</label>
+              <input type="text" id="clone-url" placeholder="https://github.com/user/repo.git" />
+            </div>
+            <div id="clone-pane-github" hidden>
+              <label>User or organisation</label>
+              <div class="path-row">
+                <select id="gh-owner"></select>
+                <button type="button" class="browse-btn" id="gh-refresh" title="Reload this list from GitHub">&#8635;</button>
+              </div>
+              <input type="text" id="gh-owner-other" placeholder="user or organisation name, then press Enter" hidden />
+              <div id="gh-status" class="modal-note"></div>
+              <input type="text" id="gh-filter" placeholder="Filter repositories…" />
+              <div id="gh-list"></div>
+            </div>
             <label style="margin-top:12px;">Destination</label>
             <div class="path-row">
               <input type="text" id="clone-dest" placeholder="Choose folder..." readonly />
@@ -455,5 +472,6 @@
 
   <script src="ui.js"></script>
   <script src="app.js"></script>
+  <script src="clone-browse.js"></script>
 </body>
 </html>

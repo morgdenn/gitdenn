@@ -1112,6 +1112,9 @@ ipcMain.handle('shell:openInVscode', async (event, { repoPath }) => {
 
 // Move a repo's folder to the Recycle Bin / Trash (recoverable). Refuses anything
 // that is not clearly a git working copy, and never a drive root or home folder.
+// Clone dialog's "From GitHub" tab (owners behind your repos, and an owner's repo list).
+require('./github-browse').registerGithubBrowse({ ipcMain, gitRun });
+
 // Version and platform, for the sidebar's version label.
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(), platform: process.platform, arch: process.arch,

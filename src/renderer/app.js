@@ -69,6 +69,7 @@ window.addEventListener('DOMContentLoaded', () => {
   bindEvents();
   setAppIcon();
   nameOpenWithItems();
+  initCloneBrowse();
   initVersionLabel();
   // Hide the commit-details panel while no commit is selected: its content is
   // hidden exactly then (many code paths toggle it), so watch that and mirror it.
@@ -794,11 +795,13 @@ function showCloneModal() {
   $('clone-url').focus();
   $('clone-progress').style.display = 'none';
   $('progress-fill').style.width = '0%';
+  cloneBrowseOpened();
 }
 function hideCloneModal() {
   cloneModal.style.display = 'none';
   $('clone-url').value = '';
   $('clone-dest').value = '';
+  cloneBrowseClosed();
 }
 
 function showBranchModal() {
@@ -998,6 +1001,9 @@ async function browseDestination() {
 }
 
 async function doClone() {
+  // From GitHub tab: a repo that is already in the Repos list is simply opened.
+  const have = cloneBrowseLocalPath();
+  if (have) { hideCloneModal(); return loadRepo(have); }
   const url  = $('clone-url').value.trim();
   const dest = $('clone-dest').value.trim();
   if (!url || !dest) return alert('Please enter a URL and destination.');

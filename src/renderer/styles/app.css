@@ -567,6 +567,40 @@ body.row-resizing { cursor: row-resize; user-select: none; }
   gap: 8px;
 }
 
+/* Clone dialog: HTTPS URL / From GitHub tabs */
+.modal.modal-wide { width: 600px; }
+.clone-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: -4px 0 10px; }
+.clone-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 7px 12px; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer;
+}
+.clone-tab:hover { color: var(--text-pri); }
+.clone-tab.active { color: var(--text-pri); border-bottom-color: var(--accent); }
+#clone-pane-url, #clone-pane-github { display: flex; flex-direction: column; gap: 6px; }
+#clone-pane-url[hidden], #clone-pane-github[hidden], #gh-owner-other[hidden] { display: none; }
+.modal-body select {
+  flex: 1; min-width: 0; padding: 8px 10px; background: var(--bg-deep); color: var(--text-pri);
+  border: 1px solid var(--border-lt); border-radius: 6px; font-family: var(--font); font-size: 13px; outline: none;
+}
+.modal-body select:focus { border-color: var(--accent); }
+#gh-status { margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+#gh-status .gh-err { color: var(--danger, #f92672); }
+#gh-list {
+  height: 240px; overflow-y: auto; border: 1px solid var(--border-lt); border-radius: 6px;
+  background: var(--bg-deep);
+}
+.gh-repo { padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.gh-repo:last-child { border-bottom: 0; }
+.gh-repo:hover { background: var(--bg-hover); }
+.gh-repo.selected { background: var(--bg-hover); box-shadow: inset 3px 0 0 var(--accent); }
+.gh-top { display: flex; align-items: center; gap: 6px; }
+.gh-name { font-size: 13px; color: var(--text-pri); font-weight: 600; }
+.gh-badge { font-size: 10px; padding: 0 6px; border: 1px solid var(--border-lt); border-radius: 8px; color: var(--text-muted); }
+.gh-badge.gh-have { color: var(--accent-lt); border-color: var(--accent); }
+.gh-desc { font-size: 12px; color: var(--text-sec); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.gh-empty { padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px; }
+
 /* ─── Toolbar ───────────────────────────────────────────────────────────────── */
 #toolbar {
   height: var(--toolbar-h);

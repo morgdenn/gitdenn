@@ -18,6 +18,7 @@
 
 **Repository**
 - **Clone** any public or private Git repo via URL (with progress)
+- **Clone from GitHub**: the Clone dialog has an *HTTPS URL* tab and a *From GitHub* tab. The second lists the GitHub users and organisations behind the repos already in your Repos list; pick one to see every repo of theirs you can access (private ones too when Git is signed in to GitHub), filter it, and clone. Repos you already have show "in your repos" and just open
 - **Open** existing local repositories
 - **Recent repos** list (persisted in localStorage) — each repo gets a small icon: a logo/favicon file found in the project itself if there is one, otherwise the GitHub owner's avatar (organisation logo or personal profile picture); the same icon is shown beside the repo name in the toolbar
 - **Open in GitHub / GitLab / Bitbucket** (named after the remote's host, hidden for other hosts) and **Open in VS Code**
@@ -108,6 +109,7 @@ gitdenn/
 │   └── renderer/
 │       ├── index.html     # App shell
 │       ├── app.js         # UI logic + graph layout + canvas painter
+│       ├── clone-browse.js # Clone dialog "From GitHub" tab
 │       ├── ui.js          # Tiny buildless UI helper (html/raw/render/on)
 │       └── styles/
 │           └── app.css    # Dark theme styles
