@@ -676,10 +676,10 @@ ipcMain.handle('git:pullRebase',async (event, { repoPath }) => {
 // ─── Merge / rebase / cherry-pick conflicts ───────────────────────────────────
 // Run git, returning the exit code and both output streams instead of throwing.
 // GIT_EDITOR=true so "continue" never opens an editor.
-function gitRun(repoPath, args, extraEnv) {
+function gitRun(repoPath, args, extraEnv, timeoutMs) {
   const env = { ...process.env, GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0', ...(extraEnv || {}) };
   return new Promise(resolve => {
-    require('child_process').execFile('git', args, { cwd: repoPath, env, windowsHide: true, maxBuffer: 32 * 1024 * 1024 },
+    require('child_process').execFile('git', args, { cwd: repoPath, env, windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: timeoutMs || 0 },
       (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }));
   });
 }
@@ -1323,12 +1323,11 @@ ipcMain.handle('git:refs', async (event, { repoPath, fetch }) => {
     const git = simpleGit(repoPath);
     if (fetch) {
       // Background fetch: never prompt for a login (terminal or Git Credential Manager
-      // window) and give up if the remote goes quiet for 30s.
-      try {
-        await simpleGit({ baseDir: repoPath, timeout: { block: 30000 } })
-          .env({ ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' })
-          .fetch(['--all', '--prune']);
-      } catch (e) { /* offline / auth failure / timeout: still report local refs */ }
+      // window) and give up after 90s. Offline / auth failure / timeout are not errors: the
+      // local refs are still reported. This deliberately does NOT use simple-git's .env():
+      // it rejects any environment containing EDITOR (set on many machines), which silently
+      // stopped every background fetch.
+      await gitRun(repoPath, ['fetch', '--all', '--prune'], { GCM_INTERACTIVE: 'never' }, 90000);
     }
     const { tracking, branchShas, branchDates, defaultBranch } = await readRefInfo(git);
     return { success: true, tracking, branchShas, branchDates, defaultBranch };
