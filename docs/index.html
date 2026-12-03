@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GitDenn — a desktop Git client</title>
-<meta name="description" content="GitDenn is a fast, free desktop Git client that shows your commit history as an interactive branch graph. Windows, macOS and Linux.">
+<meta name="description" content="GitDenn is a free desktop Git client with an interactive branch graph. Windows, macOS and Linux.">
 <link rel="icon" href="icon.png">
 <style>
   :root {
@@ -86,51 +86,53 @@
   <div class="wrap hero" id="top">
     <img src="logo.svg" alt="GitDenn logo">
     <h1>A desktop Git client that<br>shows your history as a <em>graph</em></h1>
-    <p class="lead">GitDenn is a free, fast Git GUI. See every branch and merge at a glance, stage and commit with a click, and keep stashes, cherry-picks and merges close at hand.</p>
+    <p class="lead">A free, fast Git GUI. See every branch, merge and stash at a glance.</p>
 
     <div class="dl" id="download">
       <a class="btn primary" id="dl-main" href="https://github.com/morgdenn/gitdenn/releases/latest">Download GitDenn</a>
       <a class="btn" id="dl-alt" href="https://github.com/morgdenn/gitdenn/releases/latest" hidden></a>
     </div>
     <div class="version" id="version"></div>
-    <p class="note">Windows, macOS and Linux. All downloads are on the <a href="https://github.com/morgdenn/gitdenn/releases/latest">releases page</a>.</p>
+    <p class="note">Windows, macOS and Linux. <a href="https://github.com/morgdenn/gitdenn/releases/latest">All downloads</a></p>
   </div>
 
   <section id="features"><div class="wrap">
-    <h2>What it does</h2>
-    <p class="sub">Everything you reach for every day, without the command line.</p>
+    <h2>Features</h2>
     <div class="grid">
-      <div class="card"><h3>Interactive commit graph</h3><p>Branches and merges drawn on a canvas, with the default branch always on the left in the theme green. Click any commit for its message and files.</p></div>
-      <div class="card"><h3>Side-by-side diffs</h3><p>See the whole file split old and new, jump between changes, use the mini map, and turn word wrap on or off.</p></div>
-      <div class="card"><h3>Stage and commit</h3><p>Stage files or whole folders, then write a commit message or generate one locally from your changes.</p></div>
-      <div class="card"><h3>Branches that make sense</h3><p>A tree grouped by <code>/</code>, ahead/behind counts, stale-branch dimming, and a marker showing which local branches are on origin. Double-click to check out.</p></div>
-      <div class="card"><h3>Stashes, done well</h3><p>Stash everything, or just one file or folder. Each stash shows in the graph as its own commit, with a green <strong>Pop</strong> button and Apply and Drop beside it.</p></div>
-      <div class="card"><h3>Merge, cherry-pick, squash</h3><p>Right-click for merge, cherry-pick and squash. If something conflicts, GitDenn cancels cleanly and leaves your repo untouched.</p></div>
-      <div class="card"><h3>Safe pull and push</h3><p>Pull and rebase auto-stash your local changes first. Push goes straight through; the force option appears only if the remote rejected it.</p></div>
-      <div class="card"><h3>List or tree file views</h3><p>View changed files as a flat list or a folder tree, with collapsible folders, and copy a file's name or path from the right-click menu.</p></div>
-      <div class="card"><h3>Open it anywhere</h3><p>Open the repo in GitHub, VS Code (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>), your file manager or a terminal. It reopens your last repo on start-up.</p></div>
+      <div class="card"><h3>Interactive commit graph</h3><p>Every branch and merge on one canvas. The default branch stays on the left.</p></div>
+      <div class="card"><h3>Side-by-side diffs</h3><p>Full-file view, jump between changes, mini map, word wrap.</p></div>
+      <div class="card"><h3>Stage and commit</h3><p>Stage files or whole folders. Generate a commit message locally; nothing leaves your machine.</p></div>
+      <div class="card"><h3>Branch tree</h3><p>Grouped by <code>/</code>, with ahead/behind counts. Stale branches are dimmed.</p></div>
+      <div class="card"><h3>Branch status</h3><p>A cloud icon shows if a branch is on origin, local only, already merged, or deleted on the remote.</p></div>
+      <div class="card"><h3>Stashes</h3><p>Stash everything or just one file. Each stash shows in the graph; pop, apply or drop.</p></div>
+      <div class="card"><h3>Conflict help</h3><p>A banner with Continue, Skip and Abort. Keep a side per file, or see both versions side by side.</p></div>
+      <div class="card"><h3>Merge, rebase, cherry-pick, squash</h3><p>All from the right-click menu.</p></div>
+      <div class="card"><h3>Safe pull and push</h3><p>Pull and rebase auto-stash first. Force push is offered only if the remote rejects.</p></div>
+      <div class="card"><h3>Clone from GitHub</h3><p>Browse every repo of your users and organisations, private ones too, across all your Git accounts.</p></div>
+      <div class="card"><h3>Always up to date</h3><p>Fetches quietly when you open a repo, then every minute. An in-app notice shows new releases.</p></div>
+      <div class="card"><h3>Open anywhere</h3><p>GitHub, GitLab, Bitbucket, VS Code (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>), your file manager or a terminal.</p></div>
     </div>
   </div></section>
 
   <section id="install"><div class="wrap">
-    <h2>Installing</h2>
-    <p class="sub">GitDenn isn't code-signed yet, so your system may ask you to confirm the first run.</p>
+    <h2>Install</h2>
+    <p class="sub">Not code-signed yet, so your system may ask you to confirm the first run.</p>
     <table>
-      <tr><th>Windows</th><td>Run the installer. If SmartScreen appears, choose <strong>More info → Run anyway</strong>. A portable <code>.exe</code> is also provided.</td></tr>
-      <tr><th>macOS</th><td>Open the <code>.dmg</code> and drag GitDenn to Applications. On first launch, <strong>right-click → Open</strong>. Use <code>arm64</code> for Apple silicon, <code>x64</code> for Intel.</td></tr>
-      <tr><th>Linux</th><td>64-bit Intel/AMD. On Debian or Ubuntu (WSL included) install the <code>.deb</code> &mdash; <code>sudo apt install ./GitDenn-*-linux-amd64.deb</code> &mdash; and apt fetches every library GitDenn needs. Otherwise download the <code>.AppImage</code>, run <code>chmod +x</code> on it, and start it; it needs <code>libfuse2</code> (or run it with <code>--appimage-extract-and-run</code>) plus the usual Electron libraries such as GTK&nbsp;3 and NSS.</td></tr>
+      <tr><th>Windows</th><td>Run the installer (SmartScreen: <strong>More info → Run anyway</strong>) or use the portable <code>.exe</code>.</td></tr>
+      <tr><th>macOS</th><td>Open the <code>.dmg</code>, drag to Applications, then <strong>right-click → Open</strong>. <code>arm64</code> is Apple silicon, <code>x64</code> is Intel.</td></tr>
+      <tr><th>Linux</th><td>64-bit. Debian/Ubuntu (WSL too): <code>sudo apt install ./GitDenn-*-linux-amd64.deb</code>. Otherwise the <code>.AppImage</code>: <code>chmod +x</code> and run (needs <code>libfuse2</code>).</td></tr>
       <tr><th>Requires</th><td>Git installed and on your PATH.</td></tr>
     </table>
   </div></section>
 
   <section id="source"><div class="wrap">
     <h2>Open source</h2>
-    <p class="sub">MIT licensed. Built with Electron and plain JavaScript — no framework and no build step.</p>
+    <p class="sub">MIT licensed. Electron and plain JavaScript: no framework, no build step.</p>
 <pre><code>git clone https://github.com/morgdenn/gitdenn.git
 cd gitdenn
 npm install
 npm start</code></pre>
-    <p>Source, issues and contributing notes are on <a href="https://github.com/morgdenn/gitdenn">GitHub</a>.</p>
+    <p>Source and issues are on <a href="https://github.com/morgdenn/gitdenn">GitHub</a>.</p>
   </div></section>
 </main>
 
