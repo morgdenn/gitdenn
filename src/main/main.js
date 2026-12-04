@@ -610,7 +610,7 @@ ipcMain.handle('repo:projectIcon', async (event, { repoPath }) => {
 // ─── GitHub organisation icon ────────────────────────────────────────────────
 // If a repo's origin is on GitHub, return its owner's avatar (organisation logo
 // or the person's profile picture) as a small data URL; null for non-GitHub remotes.
-// Only the public owner name is sent to GitHub (unauthenticated, generic UA).
+// Only the public owner name is sent to GitHub (no login, generic UA).
 ipcMain.handle('github:orgIcon', async (event, { repoPath }) => {
   try {
     const git = simpleGit(repoPath);
@@ -624,17 +624,14 @@ ipcMain.handle('github:orgIcon', async (event, { repoPath }) => {
     if (!m) return { success: true, org: null, icon: null };
     const owner = m[1];
 
-    const headers = { 'User-Agent': 'GitDenn', Accept: 'application/vnd.github+json' };
-    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(owner)}`, { headers });
-    if (!res.ok) return { success: false, error: `GitHub lookup failed (${res.status})` };
-    const info = await res.json();
-
-    const sep = info.avatar_url.includes('?') ? '&' : '?';
-    const img = await fetch(`${info.avatar_url}${sep}s=48`, { headers: { 'User-Agent': 'GitDenn' } });
+    // github.com/<owner>.png redirects to the avatar. Unlike the API (60 calls an hour without a
+    // login, which other tools on the same network can easily use up) it has no tight limit.
+    const img = await fetch(`https://github.com/${encodeURIComponent(owner)}.png?size=64`, { headers: { 'User-Agent': 'GitDenn' } });
     if (!img.ok) return { success: false, error: `Avatar download failed (${img.status})` };
     const type = (img.headers.get('content-type') || 'image/png').split(';')[0];
+    if (!type.startsWith('image/')) return { success: false, error: 'Avatar download returned something other than an image' };
     const buf = Buffer.from(await img.arrayBuffer());
-    return { success: true, org: owner, kind: info.type, icon: `data:${type};base64,${buf.toString('base64')}` };
+    return { success: true, org: owner, icon: `data:${type};base64,${buf.toString('base64')}` };
   } catch (err) {
     return { success: false, error: err.message };
   }
