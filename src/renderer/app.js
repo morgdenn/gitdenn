@@ -3021,7 +3021,7 @@ async function renderWipDetail() {
       <div class="wd-commit">
         <div class="wd-commit-head">
           <span>Commit message</span>
-          <button class="wd-bulk" data-act="suggest" ${(staged.length || unstaged.length) ? '' : raw('disabled')} title="${staged.length ? 'Generate a message from the staged changes' : 'Nothing staged — generate a message from the working changes'}">✨ Generate</button>
+          <button class="wd-bulk" data-act="suggest" ${staged.length ? '' : raw('disabled')} title="${staged.length ? 'Generate a message from the staged changes' : 'Stage some files first: the message is written from the staged changes'}">✨ Generate</button>
         </div>
         <div class="msg-box"><textarea id="commit-msg-input" placeholder="Commit message" rows="6"${msgBoxStyle()}>${state.commitMsg || ''}</textarea><div class="msg-resizer" title="Drag to resize"></div></div>
         <div class="commit-split-btn${staged.length ? '' : ' disabled'}">
@@ -3086,6 +3086,7 @@ async function generateCommitMessage(sha, inputId = 'commit-msg-input') {
   try {
     const res = await window.gitApp.suggestCommit(state.repoPath, sha || undefined);
     if (!res.success) return showToast(`Couldn't generate a message: ${res.error}`);
+    if (res.nothingStaged) return showToast('Stage some files first');
     if (!res.message) return showToast('No changes to describe');
     const input = $(inputId);
     if (input) input.value = res.message;

@@ -481,15 +481,15 @@ function parseNameStatusZ(out) {
   return files;
 }
 
-// Suggest a commit message. Without `sha`, describes the staged changes (or the
-// working-tree changes if nothing is staged); with `sha`, that commit's changes.
+// Suggest a commit message. Without `sha`, describes the STAGED changes only (and says so
+// when nothing is staged); with `sha`, that commit's changes.
 ipcMain.handle('git:suggestCommit', async (event, { repoPath, sha }) => {
   try {
     const git = simpleGit(repoPath);
     const safe = async fn => { try { return await fn(); } catch (e) { return ''; } };
     const NS = ['--name-status', '-z', '-M'];
     const NUM = ['--numstat', '-z', '-M'];
-    let nameStatus, numstat, diffText, extraUntracked = [];
+    let nameStatus, numstat, diffText;
 
     if (sha) {
       const f = ['--format=', '-m', '--first-parent', '-M'];
@@ -500,28 +500,13 @@ ipcMain.handle('git:suggestCommit', async (event, { repoPath, sha }) => {
       nameStatus = await git.raw(['diff', '--cached', ...NS]);
       numstat = await git.raw(['diff', '--cached', ...NUM]);
       diffText = await git.raw(['diff', '--cached', '-M']);
-      if (!nameStatus.replace(/\0/g, '').trim()) {
-        // Nothing staged: describe working-tree changes (tracked edits vs HEAD
-        // plus untracked files as additions).
-        nameStatus = await safe(() => git.raw(['diff', 'HEAD', ...NS]));
-        numstat = await safe(() => git.raw(['diff', 'HEAD', ...NUM]));
-        diffText = await safe(() => git.raw(['diff', 'HEAD', '-M']));
-        extraUntracked = (await git.raw(['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean);
-      }
+      if (!nameStatus.replace(/\0/g, '').trim()) return { success: true, message: '', nothingStaged: true };
     }
 
     const stats = parseNumstatZ(numstat);
     const files = parseNameStatusZ(nameStatus).map((f, i) => ({
       ...f, adds: stats[i] ? stats[i].adds : 0, dels: stats[i] ? stats[i].dels : 0,
     }));
-    for (const u of extraUntracked) {
-      let lines = 0;
-      try {
-        const full = path.join(repoPath, u);
-        if (fs.statSync(full).size < 1e6) lines = fs.readFileSync(full, 'utf8').split('\n').length;
-      } catch (e) { /* binary / unreadable */ }
-      files.push({ status: 'A', path: u, oldPath: null, adds: lines, dels: 0 });
-    }
     if (!files.length) return { success: true, message: '' };
 
     // Context for style/ticket learning (only for new commits).
