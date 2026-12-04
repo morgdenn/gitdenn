@@ -3,7 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('gitApp', {
   platform: process.platform,
   // Repo management
-  clone: (url, targetDir) => ipcRenderer.invoke('git:clone', { url, targetDir }),
+  clone: (url, targetDir, mode) => ipcRenderer.invoke('git:clone', { url, targetDir, mode }),
+  isShallow: (repoPath) => ipcRenderer.invoke('git:isShallow', { repoPath }),
+  unshallow: (repoPath) => ipcRenderer.invoke('git:unshallow', { repoPath }),
   openRepo: () => ipcRenderer.invoke('dialog:openRepo'),
   chooseFolder: () => ipcRenderer.invoke('dialog:chooseFolder'),
 

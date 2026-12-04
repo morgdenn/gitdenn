@@ -171,6 +171,13 @@
               </div>
               <button class="browse-btn" id="clone-browse">Browse</button>
             </div>
+            <label style="margin-top:12px;">Download</label>
+            <select id="clone-mode">
+              <option value="full">Everything (full history)</option>
+              <option value="shallow">Latest only (fastest)</option>
+              <option value="blobless">All history, files on demand</option>
+            </select>
+            <div id="clone-mode-note" class="modal-note"></div>
             <div id="clone-progress" style="display:none;">
               <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
               <div class="progress-label" id="progress-label">Cloning...</div>
@@ -338,6 +345,7 @@
         </div>
 
         <div id="op-banner" hidden></div>
+        <div id="shallow-banner" hidden></div>
 
         <div id="content-area">
           <!-- Graph panel -->

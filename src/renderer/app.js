@@ -131,6 +131,11 @@ function bindEvents() {
   $('clone-cancel-2').addEventListener('click', hideCloneModal);
   $('clone-browse').addEventListener('click', browseDestination);
   $('clone-url').addEventListener('input', updateCloneDestGhost);
+  $('clone-mode').addEventListener('change', updateCloneModeNote);
+  on('shallow-banner', 'click', '[data-act]', el => {
+    if (el.dataset.act === 'unshallow') doUnshallow();
+    else { (state.shallowDismissed = state.shallowDismissed || {})[state.repoPath] = true; renderShallowBanner(); }
+  });
   $('clone-confirm').addEventListener('click', doClone);
 
 
@@ -793,6 +798,11 @@ function addRecentRepo(repoPath) {
 // ─── Clone ────────────────────────────────────────────────────────────────────
 function showCloneModal() {
   cloneModal.style.display = 'flex';
+  // Offer the folder the last repo was cloned into.
+  try { const last = localStorage.getItem('cloneDest'); if (last && !$('clone-dest').value) $('clone-dest').value = last; } catch (e) { /* ignore */ }
+  $('clone-mode').value = 'full';
+  updateCloneModeNote();
+  updateCloneDestGhost();
   $('clone-url').focus();
   $('clone-progress').style.display = 'none';
   $('progress-fill').style.width = '0%';
@@ -997,6 +1007,52 @@ async function doCreateBranch() {
   showToast(`Created branch ${result.branch}`);
 }
 
+const CLONE_MODE_NOTES = {
+  full: 'Every branch and every commit.',
+  shallow: 'Just the newest commit of the default branch. Quickest way to take a look; you can get the full history later.',
+  blobless: 'Every branch and commit, but file contents are downloaded only when needed. Much smaller and quicker for big repos.',
+};
+function updateCloneModeNote() {
+  $('clone-mode-note').textContent = CLONE_MODE_NOTES[$('clone-mode').value] || '';
+}
+
+// A shallow clone has no history behind its newest commit; say so, and offer to fill it in.
+async function refreshShallow() {
+  const repo = state.repoPath;
+  if (!repo) return;
+  const r = await window.gitApp.isShallow(repo);
+  if (repo !== state.repoPath) return;
+  state.shallow = !!(r && r.success && r.shallow);
+  renderShallowBanner();
+}
+function renderShallowBanner() {
+  const el = $('shallow-banner');
+  if (!el) return;
+  const show = state.shallow && !(state.shallowDismissed || {})[state.repoPath];
+  el.hidden = !show;
+  if (!show) { el.innerHTML = ''; return; }
+  render('shallow-banner', html`
+    <span class="sb-text">Shallow clone: only the latest commit is here, so the graph and older diffs are incomplete.</span>
+    <button class="op-btn primary" data-act="unshallow" title="Download every branch and the full history">Get full history</button>
+    <button class="op-link" data-act="dismiss" title="Hide this notice">✕</button>`);
+}
+async function doUnshallow() {
+  const repo = state.repoPath;
+  if (!repo) return;
+  const btn = document.querySelector('#shallow-banner [data-act="unshallow"]');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="btn-spinner"></span> Downloading…'; }
+  const res = await window.gitApp.unshallow(repo);
+  if (!res.success) {
+    alert(`Could not get the full history: ${res.error}`);
+    renderShallowBanner();
+    return;
+  }
+  showToast('Full history downloaded');
+  state.shallow = false;
+  renderShallowBanner();
+  if (repo === state.repoPath) await loadRepo(repo);
+}
+
 async function browseDestination() {
   const folder = await window.gitApp.chooseFolder();
   if (folder) { $('clone-dest').value = folder; updateCloneDestGhost(); }
@@ -1046,10 +1102,11 @@ async function doClone() {
     $('progress-label').textContent = `${stage}: ${progress}%`;
   });
 
-  const result = await window.gitApp.clone(url, targetDir);
+  const result = await window.gitApp.clone(url, targetDir, $('clone-mode').value);
   window.gitApp.removeAllListeners('git:clone-progress');
 
   if (result.success) {
+    try { localStorage.setItem('cloneDest', dest); } catch (e) { /* ignore */ }
     hideCloneModal();
     await loadRepo(targetDir);
   } else {
@@ -1133,6 +1190,7 @@ async function loadRepo(repoPath, { silent = false } = {}) {
   if (repoChanged) fitLocalBranches();
   refreshBranchStatus();
   refreshOpState();
+  if (repoChanged) { state.shallow = false; renderShallowBanner(); refreshShallow(); }
   if (repoChanged) fetchOnOpen(repoPath);
   refreshStashes();
   addRecentRepo(repoPath);

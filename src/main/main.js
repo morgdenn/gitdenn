@@ -78,7 +78,14 @@ app.on('activate', () => {
 // ─── IPC Handlers ────────────────────────────────────────────────────────────
 
 // Clone a repository
-ipcMain.handle('git:clone', async (event, { url, targetDir }) => {
+// mode: 'full' (everything), 'shallow' (latest commit of the default branch only) or
+// 'blobless' (all history, but file contents are downloaded only when needed).
+const CLONE_MODES = {
+  full: [],
+  shallow: ['--depth', '1', '--single-branch'],
+  blobless: ['--filter=blob:none'],
+};
+ipcMain.handle('git:clone', async (event, { url, targetDir, mode }) => {
   try {
     const git = simpleGit({
       progress({ method, stage, progress: p }) {
@@ -88,9 +95,31 @@ ipcMain.handle('git:clone', async (event, { url, targetDir }) => {
       },
     });
 
-    await git.clone(url, targetDir);
+    await git.clone(url, targetDir, CLONE_MODES[mode] || []);
 
     return { success: true, path: targetDir };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// Is this a shallow clone (history cut off)? Used to offer "Get full history".
+ipcMain.handle('git:isShallow', async (event, { repoPath }) => {
+  const r = await gitRun(repoPath, ['rev-parse', '--is-shallow-repository']);
+  return { success: r.code === 0, shallow: r.stdout.trim() === 'true' };
+});
+
+// Turn a shallow / single-branch clone into a normal full one: every branch, all history.
+ipcMain.handle('git:unshallow', async (event, { repoPath }) => {
+  try {
+    await gitRun(repoPath, ['config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*']);
+    const r = await gitRun(repoPath, ['fetch', '--unshallow', '--tags', 'origin'], { GCM_INTERACTIVE: 'auto' });
+    if (r.code !== 0) {
+      // Already complete? (--unshallow errors on a repo that is not shallow.) Fetch normally then.
+      const r2 = await gitRun(repoPath, ['fetch', '--tags', 'origin'], { GCM_INTERACTIVE: 'auto' });
+      if (r2.code !== 0) return { success: false, error: (r.stderr || r2.stderr).trim() };
+    }
+    return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
   }

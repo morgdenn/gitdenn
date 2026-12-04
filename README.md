@@ -18,6 +18,7 @@
 
 **Repository**
 - **Clone** any public or private Git repo via URL (with progress); the destination shows the new repo folder greyed out after the chosen folder, using the OS path separator
+- **Quick clones and a remembered folder**: the Clone dialog offers the folder you last cloned into, and a *Download* choice: **Everything**, **Latest only** (shallow: newest commit of the default branch, quickest for a look) or **All history, files on demand** (blobless: every commit, file contents fetched when needed). A shallow repo shows a notice with **Get full history** to fill in the rest later
 - **Clone from GitHub**: the Clone dialog has an *HTTPS URL* tab and a *From GitHub* tab. The second lists the GitHub users and organisations behind the repos already in your Repos list; pick one to see every repo of theirs you can access (private ones too when Git is signed in to GitHub; every account Git knows about is used, including ones set per folder through `includeIf`), filter it, and clone. Repos you already have show "in your repos" and just open
 - **Open** existing local repositories
 - **Recent repos** list (persisted in localStorage) — each repo gets a small icon: a logo/favicon file found in the project itself if there is one, otherwise the GitHub owner's avatar (organisation logo or personal profile picture); the same icon is shown beside the repo name in the toolbar
