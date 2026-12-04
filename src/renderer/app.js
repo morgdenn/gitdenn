@@ -798,6 +798,7 @@ function addRecentRepo(repoPath) {
 // ─── Clone ────────────────────────────────────────────────────────────────────
 function showCloneModal() {
   cloneModal.style.display = 'flex';
+  $('clone-confirm').disabled = false; // doClone disables it while cloning and used to leave it off after a success
   // Offer the folder the last repo was cloned into.
   try { const last = localStorage.getItem('cloneDest'); if (last && !$('clone-dest').value) $('clone-dest').value = last; } catch (e) { /* ignore */ }
   $('clone-mode').value = 'full';
@@ -1107,6 +1108,7 @@ async function doClone() {
 
   if (result.success) {
     try { localStorage.setItem('cloneDest', dest); } catch (e) { /* ignore */ }
+    $('clone-confirm').disabled = false;
     hideCloneModal();
     await loadRepo(targetDir);
   } else {
