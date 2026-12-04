@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('gitApp', {
   platform: process.platform,
   // Repo management
   clone: (url, targetDir, mode) => ipcRenderer.invoke('git:clone', { url, targetDir, mode }),
+  revert: (repoPath, shas) => ipcRenderer.invoke('git:revert', { repoPath, shas }),
   isShallow: (repoPath) => ipcRenderer.invoke('git:isShallow', { repoPath }),
   unshallow: (repoPath) => ipcRenderer.invoke('git:unshallow', { repoPath }),
   openRepo: () => ipcRenderer.invoke('dialog:openRepo'),

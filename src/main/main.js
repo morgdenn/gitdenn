@@ -1009,6 +1009,42 @@ ipcMain.handle('git:commitAmend', async (event, { repoPath, message }) => {
 // Cherry-pick commits (oldest first) onto the current branch. GitDenn has no
 // conflict-resolution screen, so if anything goes wrong the whole pick is aborted
 // and the branch is left exactly as it was.
+// Revert commits: adds a new commit that undoes each one (history is not rewritten). `shas` are
+// applied in the order given, so the renderer sends the newest first. A conflict leaves the revert
+// in progress (the conflict banner takes over); anything else is cancelled.
+ipcMain.handle('git:revert', async (event, { repoPath, shas }) => {
+  const git = simpleGit(repoPath);
+  try {
+    if (!Array.isArray(shas) || !shas.length || !shas.every(s => /^[0-9a-f]{7,40}$/i.test(s))) {
+      throw new Error('No commits to revert.');
+    }
+    const args = ['revert', '--no-edit'];
+    const parents = async sha => (await git.raw(['rev-list', '--parents', '-n', '1', sha])).trim().split(' ').length - 1;
+    const merges = [];
+    for (const s of shas) if (await parents(s) > 1) merges.push(s);
+    if (merges.length) {
+      if (shas.length > 1) throw new Error('A merge commit can only be reverted on its own (select just the merge commit).');
+      args.push('-m', '1'); // undo the merge relative to its first parent
+    }
+    await git.raw([...args, ...shas]);
+    return { success: true };
+  } catch (err) {
+    let msg = String(err && err.message || err);
+    if (/conflict/i.test(msg) && await opActive(repoPath)) {
+      return { success: false, conflict: true, error: 'The revert stopped on conflicts.' }; // left in progress to resolve
+    }
+    try { await git.raw(['revert', '--abort']); } catch (e) { /* nothing in progress */ }
+    if (/conflict/i.test(msg)) {
+      msg = 'Undoing this commit conflicts with later changes, so the revert was cancelled and nothing was changed.';
+    } else if (/would be overwritten|local changes/i.test(msg)) {
+      msg = 'You have uncommitted changes to files this commit touches. Commit or stash them first.';
+    } else if (/empty/i.test(msg)) {
+      msg = 'Nothing to undo: the current branch no longer contains this commit\'s changes.';
+    }
+    return { success: false, error: msg };
+  }
+});
+
 ipcMain.handle('git:cherryPick', async (event, { repoPath, shas }) => {
   const git = simpleGit(repoPath);
   try {
