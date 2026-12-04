@@ -1,6 +1,6 @@
 {
   "name": "gitdenn",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "description": "A desktop Git client built with Electron",
   "main": "src/main/main.js",
   "author": "Morgan Denn",
