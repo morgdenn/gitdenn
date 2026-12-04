@@ -51,6 +51,7 @@
 - **The commit details panel hides** while no commit is selected, giving the graph the full width; a small ✕ in its top-right corner closes it
 - **Double-click a branch label in the graph to check it out** (a remote label switches to the matching local branch, or creates a tracking branch)
 - **Cherry-pick** from the commit right-click menu: applies the selected commit(s), oldest first, onto the current branch; on conflict it stops so you can resolve it (see Conflicts)
+- **Revert** from the commit right-click menu: adds a new commit that undoes the selected commit(s), newest first, without rewriting history; merge commits are undone relative to their first parent; on conflict it stops so you can resolve it (see Conflicts)
 - **Word wrap** toggle in the side-by-side diff header (remembered); wrapped rows stay aligned across both panes
 - **Copy filename / relative path** from the right-click menu on any file in a commit or in the uncommitted changes; in the uncommitted changes the same menu can stash just that file or folder into its own stash
 - **Merge** from a branch's right-click menu: merges it into the current branch; on conflict it stops so you can resolve it (see Conflicts)
