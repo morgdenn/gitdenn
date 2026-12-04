@@ -365,28 +365,15 @@ function buildCommitMessage({ files, diffText = '', branch = '', history = [], m
     return style.conventional ? `${type}${scope ? `(${scope})` : ''}: ${desc}` : desc;
   };
   let subject = assemble(detail);
-  let detailToBody = '';
   if (subject.length > SUBJECT_MAX && !versionBump) {
     const short = assemble(countDetail);
-    if (short.length < subject.length) { subject = short; detailToBody = `- ${detail}`; }
+    if (short.length < subject.length) subject = short;
   }
   subject = truncateSubject(subject);
 
-  // Body: itemise multi-file changes (excluding nothing — lockfiles listed too).
-  // Plain ASCII so it survives Windows consoles and older git configs.
-  let body = '';
-  if (files.length >= 2 && files.length <= 12) {
-    body = files.map(f => {
-      const verb = STATUS_VERB[f.status] || 'update';
-      const what = f.status === 'R' && f.oldPath ? `${f.oldPath} -> ${f.path}` : f.path;
-      const size = (f.adds || f.dels) ? ` (+${f.adds || 0} -${f.dels || 0})` : '';
-      return `- ${verb} ${what}${size}`;
-    }).join('\n');
-  } else if (detailToBody) {
-    body = detailToBody; // the long detail we cut from the subject
-  }
-
-  return { subject, body, message: body ? `${subject}\n\n${body}` : subject };
+  // Subject only. The commit itself lists its files, so repeating them in the message
+  // body (as this used to) adds nothing.
+  return { subject, body: '', message: subject };
 }
 
 module.exports = { buildCommitMessage, learnStyle, analyseFileDiff, splitDiffByFile };
