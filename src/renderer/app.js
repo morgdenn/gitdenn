@@ -694,10 +694,10 @@ function renderRecentRepos() {
   list.innerHTML = sorted.map((r, i) => {
     const img = repoIconImg(r.path);
     return `
-    <div class="repo-item ${state.repoPath === r.path ? 'active' : ''}"
+    <div class="repo-item ${state.repoPath === r.path ? 'active' : ''}${fetchingRepos.has(r.path) ? ' fetching' : ''}"
          data-path="${escHtml(r.path)}"
          data-index="${i}">
-      ${img}<span class="repo-name">${escHtml(r.name)}</span>
+      ${img}<span class="repo-name">${escHtml(r.name)}</span><span class="repo-spinner" title="Fetching…"></span>
     </div>
   `;
   }).join('');
@@ -706,6 +706,15 @@ function renderRecentRepos() {
   });
   updateRepoTitle();
   refreshOrgIcons();
+}
+
+// Repos with a fetch running: shown with a small spinner in the Repos list.
+const fetchingRepos = new Set();
+function setRepoFetching(repoPath, on) {
+  if (on) fetchingRepos.add(repoPath); else fetchingRepos.delete(repoPath);
+  document.querySelectorAll('#recent-repos-list .repo-item').forEach(el => {
+    if (el.dataset.path === repoPath) el.classList.toggle('fetching', on);
+  });
 }
 
 // The repo's icon as an <img> (or ''): a logo/favicon found inside the project wins
@@ -1273,8 +1282,10 @@ async function refreshRefs(fetch) {
   if (!state.repoPath || !state.realCommits || refsBusy) return;
   refsBusy = true;
   const repo = state.repoPath;
+  if (fetch) setRepoFetching(repo, true);
   try {
     const res = await window.gitApp.refs(repo, fetch);
+    if (fetch) setRepoFetching(repo, false);
     if (!res.success || repo !== state.repoPath) return;
 
     const shasChanged = JSON.stringify(res.branchShas) !== JSON.stringify(state.branchShas || {});
@@ -1285,6 +1296,7 @@ async function refreshRefs(fetch) {
       renderBranches();
     }
   } finally {
+    if (fetch) setRepoFetching(repo, false);
     refsBusy = false;
   }
 }
@@ -3581,7 +3593,9 @@ async function fetchRepo(repoPath) {
   const name = r ? r.name : repoPath.split(/[\\/]/).pop();
   const overlay = state.repoPath === repoPath ? showLoading('Fetching…') : null;
   showToast(`Fetching ${name}…`);
+  setRepoFetching(repoPath, true);
   const result = await window.gitApp.fetch(repoPath);
+  setRepoFetching(repoPath, false);
   if (overlay) overlay.remove();
   if (!result.success) { alert(`Fetch failed: ${result.error}`); return; }
   showToast(`Fetched ${name}`);
