@@ -297,6 +297,19 @@ function bindEvents() {
   // Double-click a remote branch → check it out as a local tracking branch
   on('remote-branches-list', 'dblclick', '.branch-remote', el => checkoutRemoteBranch(el.dataset.branch));
 
+  // Hovering a branch whose name is cut off ("...") shows the full name as a tooltip.
+  // Checked on hover, so it follows the sidebar width; any existing tooltip text is kept.
+  for (const id of ['local-branches-list', 'remote-branches-list']) {
+    on(id, 'mouseover', '.branch-item[data-branch]', el => {
+      const nameEl = el.querySelector('.branch-name');
+      if (el.dataset.baseTitle === undefined) el.dataset.baseTitle = el.getAttribute('title') || '';
+      const cut = nameEl && nameEl.scrollWidth > nameEl.clientWidth;
+      const base = el.dataset.baseTitle;
+      const full = cut ? el.dataset.branch + (base ? '\n' + base : '') : base;
+      if (full) el.setAttribute('title', full); else el.removeAttribute('title');
+    });
+  }
+
   // Double-click a local branch → switch to it
   on('local-branches-list', 'dblclick', '.branch-item', el => checkoutLocalBranch(el.dataset.branch));
 
