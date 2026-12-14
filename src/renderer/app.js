@@ -2322,7 +2322,7 @@ function showCommitCtxMenu(x, y) {
   rv.textContent = picks.length > 1 ? `Revert ${picks.length} commits` : 'Revert commit';
   rv.onclick = () => { hideCommitCtxMenu(); doRevert(picks); };
   const dr = $('ctx-drop');
-  dr.textContent = picks.length > 1 ? `Delete ${picks.length} commits` : 'Delete commit';
+  dr.textContent = picks.length > 1 ? `Drop ${picks.length} commits` : 'Drop commit';
   dr.onclick = () => { hideCommitCtxMenu(); doDropCommits(picks); };
   const menu = $('commit-ctx-menu');
   menu.style.display = 'block';
@@ -2355,21 +2355,21 @@ async function doCherryPick(shas) {
   showToast(`Cherry-picked ${shas.length} commit${shas.length === 1 ? '' : 's'} onto ${state.currentBranch || 'HEAD'}`);
 }
 
-// Remove these commits from the current branch's history (a rewrite: later commits get new ids).
+// Drop these commits from the current branch's history (a rewrite: later commits get new ids).
 async function doDropCommits(shas) {
   if (!state.repoPath || !shas.length) return;
   const subjectOf = sha => ((state.commits.find(c => c.sha === sha) || {}).subject || sha.slice(0, 7));
   const what = shas.length === 1 ? `"${subjectOf(shas[0])}"` : `${shas.length} commits`;
   const branch = state.currentBranch || 'the current branch';
-  if (!confirm(`Delete ${what} from ${branch}?\n\nThis rewrites history: the commit${shas.length === 1 ? '' : 's'} (and ${shas.length === 1 ? 'its' : 'their'} changes) will be gone from ${branch}, and later commits get new ids. If ${branch} has already been pushed you will need to force-push afterwards.\n\nTo undo a commit without rewriting history, use Revert instead.`)) return;
-  const overlay = showLoading(`Deleting from ${state.currentBranch || 'HEAD'}…`);
+  if (!confirm(`Drop ${what} from ${branch}?\n\nThis rewrites history: the commit${shas.length === 1 ? '' : 's'} (and ${shas.length === 1 ? 'its' : 'their'} changes) will be gone from ${branch}, and later commits get new ids. If ${branch} has already been pushed you will need to force-push afterwards.\n\nTo undo a commit without rewriting history, use Revert instead.`)) return;
+  const overlay = showLoading(`Dropping from ${state.currentBranch || 'HEAD'}…`);
   const res = await window.gitApp.dropCommits(state.repoPath, shas);
   overlay.remove();
-  if (!res.success) { alert(`Delete failed: ${res.error}`); return; }
+  if (!res.success) { alert(`Drop failed: ${res.error}`); return; }
   state.multiSel = [];
   resetDetailPanel();
   await loadRepo(state.repoPath);
-  showToast(`Deleted ${shas.length === 1 ? 'the commit' : `${shas.length} commits`} from ${state.currentBranch || 'HEAD'}`);
+  showToast(`Dropped ${shas.length === 1 ? 'the commit' : `${shas.length} commits`} from ${state.currentBranch || 'HEAD'}`);
 }
 
 // Add a new commit that undoes each of these commits (newest first, so later changes come off first).
