@@ -8,6 +8,17 @@ const state = {
   recentRepos: JSON.parse(localStorage.getItem('recentRepos') || '[]'),
 };
 
+// After a native alert()/confirm() closes, hand keyboard focus back to the page (otherwise text
+// boxes in the next pop-up can't be clicked into, an Electron-on-Windows quirk).
+for (const fn of ['alert', 'confirm']) {
+  const native = window[fn].bind(window);
+  window[fn] = (...args) => {
+    const r = native(...args);
+    setTimeout(() => { try { window.gitApp.refocus(); } catch (e) { /* ignore */ } }, 0);
+    return r;
+  };
+}
+
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
 const welcomeScreen   = $('welcome-screen');

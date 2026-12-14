@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('gitApp', {
   opAction: (repoPath, action) => ipcRenderer.invoke('git:opAction', { repoPath, action }),
   openFileInVscode: (repoPath, file) => ipcRenderer.invoke('shell:openFileInVscode', { repoPath, file }),
   rebaseOnto:  (repoPath, branch) => ipcRenderer.invoke('git:rebaseOnto', { repoPath, branch }),
+  refocus: () => ipcRenderer.invoke('window:refocus'),
   setIcon: (dataUrl) => ipcRenderer.invoke('window:setIcon', { dataUrl }),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', { url }),
   trashRepo: (repoPath) => ipcRenderer.invoke('repo:trash', { repoPath }),

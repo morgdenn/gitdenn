@@ -1173,6 +1173,17 @@ ipcMain.handle('git:squash', async (event, { repoPath, shas, message }) => {
 });
 
 // Set the window/taskbar icon from a PNG data URL (rendered by the renderer)
+// Electron on Windows can leave the page without keyboard focus after a native alert()/confirm()
+// closes, so text boxes in the next dialog can't be clicked into. Re-focusing the window fixes it.
+ipcMain.handle('window:refocus', () => {
+  try {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.blur();
+    mainWindow.focus();
+    mainWindow.webContents.focus();
+  } catch (e) { /* ignore */ }
+});
+
 ipcMain.handle('window:setIcon', (event, { dataUrl }) => {
   try {
     const img = nativeImage.createFromDataURL(dataUrl);
