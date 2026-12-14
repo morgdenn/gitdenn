@@ -1045,6 +1045,58 @@ ipcMain.handle('git:revert', async (event, { repoPath, shas }) => {
   }
 });
 
+// Delete commits from the current branch (rewrites history): each one is cut out and the commits
+// after it are replayed on its parent. They must be on the branch's first-parent line, with no merge
+// commits after the oldest of them, and none may be the root commit. If a later commit depends on a
+// deleted one the replay conflicts, so everything is cancelled and the branch is left as it was.
+ipcMain.handle('git:dropCommits', async (event, { repoPath, shas }) => {
+  const git = simpleGit(repoPath);
+  let rebasing = false;
+  let startSha = null;
+  try {
+    if (!Array.isArray(shas) || !shas.length || !shas.every(s => /^[0-9a-f]{7,40}$/i.test(s))) {
+      throw new Error('No commits to delete.');
+    }
+    if (await opActive(repoPath)) throw new Error('Finish or abort the operation in progress first.');
+    startSha = (await git.raw(['rev-parse', 'HEAD'])).trim();
+    const chain = (await git.raw(['rev-list', '--first-parent', '-n', '5000', 'HEAD'])).split('\n').filter(Boolean);
+    const full = [];
+    for (const s of shas) {
+      const f = (await git.raw(['rev-parse', '--verify', `${s}^{commit}`])).trim();
+      if (!chain.includes(f)) throw new Error('Only commits on the current branch can be deleted.');
+      full.push(f);
+    }
+    const order = [...new Set(full)].sort((a, b) => chain.indexOf(a) - chain.indexOf(b)); // newest first
+    const oldest = order[order.length - 1];
+    if ((await git.raw(['rev-list', '--merges', `${oldest}..HEAD`])).trim()) {
+      throw new Error('Cannot delete a commit underneath a merge commit.');
+    }
+    for (const s of order) {
+      const np = (await git.raw(['rev-list', '--parents', '-n', '1', s])).trim().split(' ').length - 1;
+      if (np > 1) {
+        throw new Error('Merge commits cannot be deleted.');
+      }
+      if (np < 1) {
+        throw new Error('The first commit of the repository cannot be deleted.');
+      }
+    }
+    for (const s of order) {
+      rebasing = true;
+      await git.raw(['rebase', '--autostash', '--onto', `${s}^`, s]);
+      rebasing = false;
+    }
+    return { success: true };
+  } catch (err) {
+    let msg = String(err && err.message || err);
+    if (rebasing) {
+      try { await git.raw(['rebase', '--abort']); } catch (e) { /* ignore */ }
+      if (startSha) { try { await git.raw(['reset', '--keep', startSha]); } catch (e) { /* ignore */ } }
+      if (/conflict/i.test(msg)) msg = 'Later commits depend on the one being deleted (they conflict without it), so nothing was changed.';
+    }
+    return { success: false, error: msg };
+  }
+});
+
 ipcMain.handle('git:cherryPick', async (event, { repoPath, shas }) => {
   const git = simpleGit(repoPath);
   try {

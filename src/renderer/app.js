@@ -2321,11 +2321,14 @@ function showCommitCtxMenu(x, y) {
   const rv = $('ctx-revert');
   rv.textContent = picks.length > 1 ? `Revert ${picks.length} commits` : 'Revert commit';
   rv.onclick = () => { hideCommitCtxMenu(); doRevert(picks); };
+  const dr = $('ctx-drop');
+  dr.textContent = picks.length > 1 ? `Delete ${picks.length} commits` : 'Delete commit';
+  dr.onclick = () => { hideCommitCtxMenu(); doDropCommits(picks); };
   const menu = $('commit-ctx-menu');
   menu.style.display = 'block';
   const vw = window.innerWidth, vh = window.innerHeight;
   menu.style.left = (x + 180 > vw ? vw - 184 : x) + 'px';
-  menu.style.top  = (y + 112 > vh ? vh - 116 : y) + 'px';
+  menu.style.top  = (y + 140 > vh ? vh - 144 : y) + 'px';
 }
 // The commits a cherry-pick applies: the multi-selection, else the selected one,
 // oldest first (the commit list is newest-first).
@@ -2350,6 +2353,23 @@ async function doCherryPick(shas) {
   resetDetailPanel();
   await loadRepo(state.repoPath);
   showToast(`Cherry-picked ${shas.length} commit${shas.length === 1 ? '' : 's'} onto ${state.currentBranch || 'HEAD'}`);
+}
+
+// Remove these commits from the current branch's history (a rewrite: later commits get new ids).
+async function doDropCommits(shas) {
+  if (!state.repoPath || !shas.length) return;
+  const subjectOf = sha => ((state.commits.find(c => c.sha === sha) || {}).subject || sha.slice(0, 7));
+  const what = shas.length === 1 ? `"${subjectOf(shas[0])}"` : `${shas.length} commits`;
+  const branch = state.currentBranch || 'the current branch';
+  if (!confirm(`Delete ${what} from ${branch}?\n\nThis rewrites history: the commit${shas.length === 1 ? '' : 's'} (and ${shas.length === 1 ? 'its' : 'their'} changes) will be gone from ${branch}, and later commits get new ids. If ${branch} has already been pushed you will need to force-push afterwards.\n\nTo undo a commit without rewriting history, use Revert instead.`)) return;
+  const overlay = showLoading(`Deleting from ${state.currentBranch || 'HEAD'}…`);
+  const res = await window.gitApp.dropCommits(state.repoPath, shas);
+  overlay.remove();
+  if (!res.success) { alert(`Delete failed: ${res.error}`); return; }
+  state.multiSel = [];
+  resetDetailPanel();
+  await loadRepo(state.repoPath);
+  showToast(`Deleted ${shas.length === 1 ? 'the commit' : `${shas.length} commits`} from ${state.currentBranch || 'HEAD'}`);
 }
 
 // Add a new commit that undoes each of these commits (newest first, so later changes come off first).
