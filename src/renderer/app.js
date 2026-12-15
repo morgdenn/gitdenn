@@ -327,7 +327,8 @@ function bindEvents() {
   // Single click a branch (local or remote) → select its tip commit in the graph
   on('local-branches-list',  'click', '.pr-marker', el => window.gitApp.openExternal(el.dataset.url));
   on('local-branches-list',  'click', '.branch-item',  (el, e) => { if (e.target.closest('.pr-marker')) return; scrollToBranch(el.dataset.branch); });
-  on('remote-branches-list', 'click', '.branch-remote', (el, e) => { console.log('[remote click]', el.dataset.branch, el); scrollToBranch(el.dataset.branch); });
+  on('remote-branches-list', 'click', '.pr-marker', el => window.gitApp.openExternal(el.dataset.url));
+  on('remote-branches-list', 'click', '.branch-remote', (el, e) => { if (e.target.closest('.pr-marker')) return; console.log('[remote click]', el.dataset.branch, el); scrollToBranch(el.dataset.branch); });
 
   // Right-click a local branch → context menu
   // Click a stash → jump to the commit it was made on; right-click → apply / pop / drop
@@ -1669,7 +1670,9 @@ function renderBranchTree(node, opts, depth = 0) {
           ${track.ahead ? html`<span class="ab ab-ahead">${track.ahead}↑</span>` : ''}
           ${track.behind ? html`<span class="ab ab-behind">${track.behind}↓</span>` : ''}
         </span>` : '';
-      const pr = opts.remote ? null : (state.openPrs || {})[it.value];
+      // Local branches match a PR by name; remote ones only when they are on origin (where PRs are read from).
+      const prKey = opts.remote ? (it.value.startsWith('remotes/origin/') ? it.value.slice('remotes/origin/'.length) : null) : it.value;
+      const pr = prKey ? (state.openPrs || {})[prKey] : null;
       // An open PR means the branch is on the remote, so its marker takes the cloud icon's place.
       const prMark = pr ? html`<span class="pr-marker${pr.draft ? ' draft' : ''}" data-url="${pr.url}" title="${(pr.draft ? 'Draft pull request' : 'Open pull request') + ' #' + pr.number + ': ' + pr.title + '\nClick to open on GitHub'}">${raw(ICON_PR)}</span>` : '';
       return html`
