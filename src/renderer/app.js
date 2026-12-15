@@ -1670,14 +1670,14 @@ function renderBranchTree(node, opts, depth = 0) {
           ${track.behind ? html`<span class="ab ab-behind">${track.behind}↓</span>` : ''}
         </span>` : '';
       const pr = opts.remote ? null : (state.openPrs || {})[it.value];
+      // An open PR means the branch is on the remote, so its marker takes the cloud icon's place.
       const prMark = pr ? html`<span class="pr-marker${pr.draft ? ' draft' : ''}" data-url="${pr.url}" title="${(pr.draft ? 'Draft pull request' : 'Open pull request') + ' #' + pr.number + ': ' + pr.title + '\nClick to open on GitHub'}">${raw(ICON_PR)}</span>` : '';
       return html`
         <div class="${cls}" data-branch="${it.value}"${title}>
           ${raw(it.current ? ICON_CHECK : ICON_BRANCH)}
           <span class="branch-name">${label}</span>
-          ${prMark}
           ${ab}
-          ${!opts.remote && opts.onRemote ? raw(originIconFor(it, bsInfo, opts.onRemote, opts.remoteName)) : ''}
+          ${pr ? prMark : (!opts.remote && opts.onRemote ? raw(originIconFor(it, bsInfo, opts.onRemote, opts.remoteName)) : '')}
         </div>`;
     }
     // Local folders open by default; remote folders stay folded except the
