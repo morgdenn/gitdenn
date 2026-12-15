@@ -1817,9 +1817,12 @@ function hideBranchCtxMenu() {
   _ctxBranch = null;
 }
 
+// Copies the plain branch name. A remote branch is held as "remotes/origin/foo/bar"; only "foo/bar"
+// is copied, so pasting it into New branch can't create a branch that starts with "remotes/".
 function doCopyBranchName(branch) {
   if (!branch) return;
-  navigator.clipboard.writeText(branch).then(() => showToast(`Copied: ${branch}`));
+  const name = branch.replace(/^remotes\/[^/]+\//, '');
+  navigator.clipboard.writeText(name).then(() => showToast(`Copied: ${name}`));
 }
 
 async function doMergeBranch(branch) {
