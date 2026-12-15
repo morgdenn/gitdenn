@@ -1029,6 +1029,12 @@ async function doCreateBranch() {
   const name = $('branch-name').value.trim();
   if (!name) return alert('Please enter a branch name.');
   if (/\s/.test(name)) return alert('Branch names cannot contain spaces.');
+  // A local branch called "remotes/..." is indistinguishable from a remote one in `git branch -a`,
+  // so it would land in the Remote list and could not be checked out. Typically the name was
+  // copied from a graph label like "remotes/origin/foo" when "foo" was meant.
+  if (/^remotes\//.test(name)) {
+    return alert(`A branch name can't start with "remotes/" (it would show up in the Remote list as if it were on the remote).\n\nDid you mean "${name.replace(/^remotes\/[^/]+\//, '')}"?`);
+  }
 
   const btn = $('branch-confirm');
   btn.disabled = true;
