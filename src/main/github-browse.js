@@ -227,10 +227,10 @@ function registerGithubBrowse({ ipcMain, gitRun }) {
   // (not from forks) are included, since those are the ones that match local branch names.
   // Cached for a minute per repo so frequent refreshes don't use up the API limit.
   const prCache = new Map(); // repoPath -> { at, result }
-  ipcMain.handle('github:openPrs', async (event, { repoPath }) => {
+  ipcMain.handle('github:openPrs', async (event, { repoPath, force }) => {
     try {
       const hit = prCache.get(repoPath);
-      if (hit && Date.now() - hit.at < 60 * 1000) return hit.result;
+      if (!force && hit && Date.now() - hit.at < 60 * 1000) return hit.result;
       const r = await gitRun(repoPath, ['config', '--get', 'remote.origin.url']);
       const g = r.code === 0 ? parseGithubRemote(r.stdout.trim()) : null;
       if (!g) return { success: true, github: false, prs: {} };

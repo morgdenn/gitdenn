@@ -1311,7 +1311,8 @@ async function refreshRefs(fetch) {
   const repo = state.repoPath;
   if (fetch) setRepoFetching(repo, true);
   try {
-    const res = await window.gitApp.refs(repo, fetch);
+    // A fetch also refreshes the open-PR markers, in parallel, under the same spinner.
+    const [res] = await Promise.all([window.gitApp.refs(repo, fetch), fetch ? refreshOpenPrs(true) : null]);
     if (fetch) setRepoFetching(repo, false);
     if (!res.success || repo !== state.repoPath) return;
 
@@ -1491,11 +1492,12 @@ async function refreshBranchStatus() {
 // ─── Open pull requests (feeds the PR marker next to local branches) ──────────
 // Silent on failure (offline, no access, not GitHub): the markers just don't show.
 let _prToken = 0;
-async function refreshOpenPrs() {
+// `force` skips the main process's one-minute cache; it is used by fetches (timer or right-click).
+async function refreshOpenPrs(force) {
   if (!state.repoPath) return;
   const repo = state.repoPath, tok = ++_prToken;
   let res;
-  try { res = await window.gitApp.githubOpenPrs(repo); } catch (e) { return; }
+  try { res = await window.gitApp.githubOpenPrs(repo, force); } catch (e) { return; }
   if (tok !== _prToken || repo !== state.repoPath) return;
   if (!res || !res.success) return; // keep whatever we showed before
   state.openPrs = res.prs || {};
@@ -3668,7 +3670,8 @@ async function fetchRepo(repoPath) {
   const overlay = state.repoPath === repoPath ? showLoading('Fetching…') : null;
   showToast(`Fetching ${name}…`);
   setRepoFetching(repoPath, true);
-  const result = await window.gitApp.fetch(repoPath);
+  // Refresh the open-PR markers alongside the fetch (only the repo on screen shows them).
+  const [result] = await Promise.all([window.gitApp.fetch(repoPath), state.repoPath === repoPath ? refreshOpenPrs(true) : null]);
   setRepoFetching(repoPath, false);
   if (overlay) overlay.remove();
   if (!result.success) { alert(`Fetch failed: ${result.error}`); return; }
