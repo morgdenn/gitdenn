@@ -222,6 +222,44 @@ function registerGithubBrowse({ ipcMain, gitRun }) {
     return { success: true, owners: list, cloned };
   });
 
+  // Open pull requests of a repo's GitHub origin, keyed by head branch name:
+  // { "feature/x": { number, title, url, draft } }. Only PRs whose branch lives in the repo itself
+  // (not from forks) are included, since those are the ones that match local branch names.
+  // Cached for a minute per repo so frequent refreshes don't use up the API limit.
+  const prCache = new Map(); // repoPath -> { at, result }
+  ipcMain.handle('github:openPrs', async (event, { repoPath }) => {
+    try {
+      const hit = prCache.get(repoPath);
+      if (hit && Date.now() - hit.at < 60 * 1000) return hit.result;
+      const r = await gitRun(repoPath, ['config', '--get', 'remote.origin.url']);
+      const g = r.code === 0 ? parseGithubRemote(r.stdout.trim()) : null;
+      if (!g) return { success: true, github: false, prs: {} };
+
+      const url = `${API}/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/pulls?state=open&per_page=100`;
+      const accounts = await githubAccounts();
+      // A private repo is only visible to one of the accounts, so try each, then anonymous.
+      const tokens = [...accounts.map(a => a.token), null];
+      let items = null, lastErr = null;
+      for (const token of tokens) {
+        try { items = (await ghPaged(url, token, 3)).items; break; }
+        catch (e) { lastErr = e; }
+      }
+      if (!items) return { success: false, error: lastErr ? lastErr.message : 'Could not read pull requests.' };
+
+      const prs = {};
+      for (const pr of items) {
+        const head = pr.head || {};
+        if (!head.repo || !pr.base || !pr.base.repo || head.repo.full_name !== pr.base.repo.full_name) continue;
+        if (!prs[head.ref]) prs[head.ref] = { number: pr.number, title: pr.title, url: pr.html_url, draft: !!pr.draft };
+      }
+      const result = { success: true, github: true, prs };
+      prCache.set(repoPath, { at: Date.now(), result });
+      return result;
+    } catch (err) {
+      return { success: false, error: err.message || String(err) };
+    }
+  });
+
   // Every repo of one owner that any of the signed-in accounts can see.
   ipcMain.handle('github:repos', async (event, { owner, refreshAccounts }) => {
     try {

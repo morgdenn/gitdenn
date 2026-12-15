@@ -325,7 +325,8 @@ function bindEvents() {
   on('local-branches-list', 'dblclick', '.branch-item', el => checkoutLocalBranch(el.dataset.branch));
 
   // Single click a branch (local or remote) → select its tip commit in the graph
-  on('local-branches-list',  'click', '.branch-item',  el => scrollToBranch(el.dataset.branch));
+  on('local-branches-list',  'click', '.pr-marker', el => window.gitApp.openExternal(el.dataset.url));
+  on('local-branches-list',  'click', '.branch-item',  (el, e) => { if (e.target.closest('.pr-marker')) return; scrollToBranch(el.dataset.branch); });
   on('remote-branches-list', 'click', '.branch-remote', (el, e) => { console.log('[remote click]', el.dataset.branch, el); scrollToBranch(el.dataset.branch); });
 
   // Right-click a local branch → context menu
@@ -1220,10 +1221,11 @@ async function loadRepo(repoPath, { silent = false } = {}) {
   updateRepoTitle();
   updateRepoLinks();
   $('branches-panel').classList.add('has-repo');
-  if (repoChanged) state.branchStatus = {};
+  if (repoChanged) { state.branchStatus = {}; state.openPrs = {}; }
   renderBranches();
   if (repoChanged) fitLocalBranches();
   refreshBranchStatus();
+  refreshOpenPrs();
   refreshOpState();
   if (repoChanged) { state.shallow = false; renderShallowBanner(); refreshShallow(); }
   if (repoChanged) fetchOnOpen(repoPath);
@@ -1379,6 +1381,14 @@ const ICON_CLOCK = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" 
   <path class="stale-slash" d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
 </svg>`;
 
+// Pull-request glyph (two nodes joined by a line, with an arrow head) for branches with an open PR.
+const ICON_PR = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+  <circle cx="4" cy="3.5" r="1.7" stroke="currentColor" stroke-width="1.3"/>
+  <circle cx="4" cy="12.5" r="1.7" stroke="currentColor" stroke-width="1.3"/>
+  <circle cx="12" cy="12.5" r="1.7" stroke="currentColor" stroke-width="1.3"/>
+  <path d="M4 5.2v5.6M12 10.8V6.5a2 2 0 0 0-2-2H8.5M10 2.8L8.3 4.5 10 6.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
 function staleCutoff() {
   const d = new Date();
   d.setMonth(d.getMonth() - 3);
@@ -1474,6 +1484,20 @@ async function refreshBranchStatus() {
   if (tok !== _bsToken || repo !== state.repoPath) return; // a newer refresh or another repo took over
   state.branchStatus = res.success ? res.statuses : {};
   state.branchStatusMain = res.success ? res.mainRef : null;
+  renderBranches();
+}
+
+// ─── Open pull requests (feeds the PR marker next to local branches) ──────────
+// Silent on failure (offline, no access, not GitHub): the markers just don't show.
+let _prToken = 0;
+async function refreshOpenPrs() {
+  if (!state.repoPath) return;
+  const repo = state.repoPath, tok = ++_prToken;
+  let res;
+  try { res = await window.gitApp.githubOpenPrs(repo); } catch (e) { return; }
+  if (tok !== _prToken || repo !== state.repoPath) return;
+  if (!res || !res.success) return; // keep whatever we showed before
+  state.openPrs = res.prs || {};
   renderBranches();
 }
 
@@ -1645,10 +1669,13 @@ function renderBranchTree(node, opts, depth = 0) {
           ${track.ahead ? html`<span class="ab ab-ahead">${track.ahead}↑</span>` : ''}
           ${track.behind ? html`<span class="ab ab-behind">${track.behind}↓</span>` : ''}
         </span>` : '';
+      const pr = opts.remote ? null : (state.openPrs || {})[it.value];
+      const prMark = pr ? html`<span class="pr-marker${pr.draft ? ' draft' : ''}" data-url="${pr.url}" title="${(pr.draft ? 'Draft pull request' : 'Open pull request') + ' #' + pr.number + ': ' + pr.title + '\nClick to open on GitHub'}">${raw(ICON_PR)}</span>` : '';
       return html`
         <div class="${cls}" data-branch="${it.value}"${title}>
           ${raw(it.current ? ICON_CHECK : ICON_BRANCH)}
           <span class="branch-name">${label}</span>
+          ${prMark}
           ${ab}
           ${!opts.remote && opts.onRemote ? raw(originIconFor(it, bsInfo, opts.onRemote, opts.remoteName)) : ''}
         </div>`;

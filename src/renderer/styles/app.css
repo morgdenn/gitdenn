@@ -373,6 +373,11 @@ body.row-resizing { cursor: row-resize; user-select: none; }
 .branch-remote { color: var(--text-muted); }
 .branch-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Open pull request marker (local branches) */
+.pr-marker { flex-shrink: 0; display: inline-flex; align-items: center; color: var(--green); cursor: pointer; }
+.pr-marker.draft { color: var(--text-muted); }
+.pr-marker:hover { filter: brightness(1.3); }
+
 /* Ahead / behind indicators */
 .branch-ab { flex-shrink: 0; display: flex; gap: 5px; font-family: var(--font-mono); font-size: 10px; }
 .ab-ahead { color: var(--green); }
